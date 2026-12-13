@@ -1,6 +1,7 @@
 ---
 title: Agent 智能体初识
 date: '2026-05-18 06:13:23'
+permalink: 2026/05/18/Agent-智能体初识/
 sticky: 0
 categories:
   - 技术文档
@@ -21,7 +22,7 @@ banner_img: /assets/ai_agent.jpg
 
 ## 2. 什么是 Agentic
 
-Agentic 是一个形容词，它描述的是一个系统所表现出的**"像 Agent 一样的程度"**。
+Agentic 是一个形容词，它描述的是一个系统所表现出的「**像 Agent 一样的程度**」。
 
 一个系统越是 Agentic，它就越表现出**自主性、目标导向性和主动性**。它不是一个具体的实体，而是一种行为模式或设计思想。
 

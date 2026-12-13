@@ -160,3 +160,6 @@ feed:
   icon: /assets/avatar.jpg
   autodiscovery: true
   template:
+
+# 留空使用当前站点。GitHub Pages 可配置独立 HTTPS API 域名（不含 /api）。
+public_api: ''

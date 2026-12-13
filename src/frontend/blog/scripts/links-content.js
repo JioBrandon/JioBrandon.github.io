@@ -18,8 +18,11 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
     return html;
   }
 
-  var pageContentHtml = '<article class="page-content">' + sourcePage.content + '</article>';
+  let pageContentHtml = '<article class="page-content">' + sourcePage.content + '</article>';
 
+  const items = hexo.theme.config.links?.items || [];
+  const official = url => /^https:\/\/(?:hexo\.fluid-dev\.com|github\.com\/fluid-dev)(?:\/|$)/.test(url);
+  if (items.length && items.every(item=>official(item.link))) pageContentHtml += '<h2 class="resource-title">主题资源</h2>';
   // 在友链卡片列表前插入页面正文
   html = html.replace('<div class="row links">', pageContentHtml + '\n<div class="row links">');
 

@@ -1,0 +1,92 @@
+{
+  "name": "JioBrandon",
+  "avatar": "/assets/avatar.jpg",
+  "intro": "热爱游戏与技术的开发者，专注于 LLM 应用与 Agent 开发",
+  "job": "大模型应用工程师",
+  "bio": "下班后喜欢折腾 Minecraft 整合包，玩明日方舟，也追番、打篮球。",
+  "mbti": "INFP-T",
+  "sign": "射手座",
+  "interests": [
+    "ACGN",
+    "篮球"
+  ],
+  "socials": [
+    {
+      "label": "GitHub",
+      "url": "https://github.com/JioBrandon"
+    },
+    {
+      "label": "Bilibili",
+      "url": "https://space.bilibili.com/220896097"
+    },
+    {
+      "label": "QQ",
+      "url": "tencent://message/?uin=770877644&Site=blog&Menu=yes"
+    }
+  ],
+  "tech": [
+    {
+      "name": "Python",
+      "icon": ""
+    },
+    {
+      "name": "LangChain",
+      "icon": ""
+    },
+    {
+      "name": "LangGraph",
+      "icon": ""
+    },
+    {
+      "name": "Coze",
+      "icon": ""
+    },
+    {
+      "name": "FastAPI",
+      "icon": ""
+    },
+    {
+      "name": "PyTorch",
+      "icon": ""
+    },
+    {
+      "name": "Pandas",
+      "icon": ""
+    },
+    {
+      "name": "docker",
+      "icon": ""
+    },
+    {
+      "name": "sklearn",
+      "icon": ""
+    },
+    {
+      "name": "Transformers",
+      "icon": ""
+    }
+  ],
+  "tags": [
+    {
+      "name": "Minecraft",
+      "description": "养老 · 生电 · 整合包开发",
+      "icon": "/assets/minecraft.png",
+      "cover": "/assets/jio/meadow.webp",
+      "color": "#137852",
+      "opacity": 20,
+      "kind": "tag",
+      "target": "Minecraft"
+    },
+    {
+      "name": "明日方舟",
+      "description": "二游 · 塔防",
+      "icon": "/assets/arknights.png",
+      "cover": "/assets/jio/polis.webp",
+      "color": "#0c2342",
+      "opacity": 23,
+      "kind": "tag",
+      "target": "明日方舟"
+    }
+  ],
+  "playlist": "17987846132"
+}

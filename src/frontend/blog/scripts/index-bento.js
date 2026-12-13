@@ -6,13 +6,15 @@
  * Bento 区域包含 6 个格子：
  * - 精选文章：管理员手动置顶（sticky > 0）的第一篇，未设置置顶则 fallback 最新一篇
  * - 关于我：头像、昵称、简介、社交链接
- * - 最新文章 5 篇：按日期倒序，可包含精选文章
+ * - 最新文章 3 篇：按日期倒序，可包含精选文章
  * - 热门标签：按标签下文章数量倒序
  * - 友链：取 _config.fluid.yml 中 links.items 前 6 个
  * - 文章分类：按文章数量倒序展示分类列表
  *
  * 仅在首页第一页（index.html）注入；分页页面不注入。
  */
+const {load} = require('cheerio');
+const isThemeResource = item => /^(?:https:\/\/hexo\.fluid-dev\.com|https:\/\/github\.com\/fluid-dev)(?:\/|$)/.test(item.link);
 hexo.extend.filter.register('after_render:html', function (html, data) {
   if (!data.path || data.path !== 'index.html') return html;
 
@@ -26,14 +28,12 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
   var bentoHtml = buildBento();
 
   // 将 Bento 区域注入到 <main> 起始标签之后（位于 #board 文章列表之前）
-  html = html.replace(/<main>\s*<div class="container nopadding-x-md">/,
-    '<main>\n' + bentoHtml + '\n      <div class="container nopadding-x-md">');
+  html = html.replace(/<main\b[^>]*>/, match => match + bentoHtml);
 
   // 给文章列表区域添加「全部文章」标题
   var sectionHeader = '<div class="jio-section-header"><i class="iconfont icon-articles"></i><span>全部文章</span></div>';
   html = html.replace(
-    /<h1 style="display: none">/,
-    sectionHeader + '\n                <h1 style="display: none">'
+    /<h1\b/, match => sectionHeader + match
   );
 
   return html;
@@ -57,7 +57,7 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
   // --- 精选文章 ---
   function buildFeatured() {
     var posts = (hexo.model('Post').sort('-date').data || [])
-      .filter(function (p) { return p.layout === 'post' || !p.layout; });
+      .filter(function (p) { return p.published && !p.hide && !p.archive && (p.layout === 'post' || !p.layout); });
 
     // 管理员手动置顶：兼容 sticky 与 top 两种标记，数值越大优先级越高
     function getTopValue(p) {
@@ -80,7 +80,7 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
     var title = escHtml(featured.title);
     var category = (featured.categories && featured.categories.length > 0)
       ? featured.categories.data[0].name : '';
-    var dateStr = featured.date ? featured.date.format('YYYY-MM-DD') : '';
+    var dateStr = featured.date ? featured.date.clone().tz(config.timezone).format('YYYY-MM-DD') : '';
 
     // 摘要：优先 description/excerpt，其次正文去标签截取
     var rawText = '';
@@ -103,7 +103,7 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
 
     return '<div class="jio-bento-cell jio-bento-featured">' +
       '<a href="' + postUrl + '" class="jio-featured-cover"' + coverStyle + '>' +
-      '<span class="jio-featured-badge">置顶</span>' +
+      '<span class="jio-featured-badge">' + (stickyPosts.length ? '置顶' : '最新') + '</span>' +
       '</a>' +
       '<div class="jio-featured-body">' +
       '<h2 class="jio-featured-title"><a href="' + postUrl + '">' + title + '</a></h2>' +
@@ -146,15 +146,15 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
       '</div>';
   }
 
-  // --- 最新文章 5 篇 ---
+  // --- 最新文章 3 篇 ---
   function buildLatest() {
     var posts = (hexo.model('Post').sort('-date').data || [])
-      .filter(function (p) { return p.layout === 'post' || !p.layout; })
-      .slice(0, 5);
+      .filter(function (p) { return p.published && !p.hide && !p.archive && (p.layout === 'post' || !p.layout); })
+      .slice(0, 3);
 
     var items = '';
     posts.forEach(function (post) {
-      var dateStr = post.date ? post.date.format('MM-DD') : '';
+      var dateStr = post.date ? post.date.clone().tz(config.timezone).format('MM-DD') : '';
       items += '<li class="jio-bento-latest-item">' +
         '<a href="' + urlFor(post.path) + '" title="' + escAttr(post.title) + '">' +
         '<span class="jio-bento-latest-title">' + escHtml(post.title) + '</span>' +
@@ -194,8 +194,10 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
   // --- 友链（前 6 个） ---
   function buildLinks() {
     var linksCfg = (theme.links && Array.isArray(theme.links.items)) ? theme.links.items : [];
+    var custom = linksCfg.filter(item => !isThemeResource(item));
+    var groupTitle = custom.length ? '友链' : '主题资源';
     var items = '';
-    linksCfg.slice(0, 6).forEach(function (item) {
+    (custom.length ? custom : linksCfg).slice(0, 6).forEach(function (item) {
       items += '<a class="jio-bento-link-item" href="' + escAttr(item.link || '#') + '" target="_blank" rel="noopener">' +
         '<span class="jio-bento-link-title">' + escHtml(item.title || '') + '</span>' +
         (item.intro ? '<span class="jio-bento-link-intro">' + escHtml(item.intro) + '</span>' : '') +
@@ -203,7 +205,7 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
     });
 
     return '<div class="jio-bento-cell jio-bento-links">' +
-      '<h3 class="jio-bento-cell-title"><i class="iconfont icon-link-fill"></i>友链</h3>' +
+      '<h3 class="jio-bento-cell-title"><i class="iconfont icon-link-fill"></i>' + groupTitle + '</h3>' +
       '<div class="jio-bento-link-list">' + items + '</div>' +
       '<a class="jio-bento-cell-more" href="' + urlFor('/links/') + '">全部友链 →</a>' +
       '</div>';
@@ -226,7 +228,7 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
     return '<div class="jio-bento-cell jio-bento-categories">' +
       '<h3 class="jio-bento-cell-title"><i class="iconfont icon-archive-fill"></i>文章分类</h3>' +
       '<div class="jio-bento-cat-list">' + items + '</div>' +
-      '<a class="jio-bento-cell-more" href="' + urlFor('/categories/') + '">全部分类 →</a>' +
+      '<a class="jio-bento-cell-more" href="' + urlFor('/categories/') + '">查看归档 →</a>' +
       '</div>';
   }
 
@@ -234,7 +236,7 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
   // 工具函数
   // ============================================
   function stripTags(str) {
-    return String(str || '').replace(/<[^>]*>/g, '');
+    return load(String(str || ''), null, false).text();
   }
 
   function escHtml(str) {

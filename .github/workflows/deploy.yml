@@ -22,6 +22,9 @@ on:
       - 'src/frontend/blog/source/**'      # 文章、页面、CSS、JS 变更
       - 'src/frontend/blog/_config*.yml'   # Hexo / Fluid 配置变更
       - 'src/frontend/blog/scripts/**'     # 自定义脚本变更
+      - 'src/frontend/blog/views/**'
+      - 'src/frontend/blog/lib/**'
+      - 'src/frontend/blog/package-lock.json'
       - 'src/frontend/blog/package.json'   # 依赖变更
   workflow_dispatch:                        # 允许手动触发
 
@@ -48,15 +51,12 @@ jobs:
         working-directory: src/frontend/blog
         run: npm ci
 
-      - name: Setup Environment Variables
-        working-directory: src/frontend/blog
-        run: |
-          # 为 Hexo 脚本（如 steam-env.js）提供环境变量
-          echo "STEAM_API_KEY=${{ secrets.STEAM_API_KEY }}" >> .env
-
       - name: Generate Static Files
         working-directory: src/frontend/blog
-        run: npx hexo generate
+        env:
+          JIO_PUBLIC_API: ${{ vars.JIO_PUBLIC_API }}
+          TZ: Asia/Shanghai
+        run: npm run build
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4

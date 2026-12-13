@@ -16,6 +16,8 @@ module.exports = {
     exec_mode: 'fork',
     env: {
       NODE_ENV: 'production',
+      // Only this production process publishes; npm run dev stays local.
+      BLOG_AUTO_PUSH: process.env.BLOG_AUTO_PUSH || 'true',
     },
     // 日志
     log_date_format: 'YYYY-MM-DD HH:mm:ss Z',

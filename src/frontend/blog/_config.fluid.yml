@@ -87,6 +87,10 @@ custom_js:
 custom_css:
   - /css/custom.css
   - /css/admin.css
+  - /css/site.css
+  - /css/music.css
+  - /css/profile.css
+  - /css/companion.css
 web_analytics:
   enable: false
   follow_dnt: true
@@ -116,7 +120,7 @@ web_analytics:
 canonical:
   enable: false
 lazyload:
-  enable: true
+  enable: false
   loading_img: /img/loading.gif
   onlypost: false
   offset_factor: 2
@@ -445,15 +449,15 @@ links:
     - title: Fluid Blog
       intro: 主题博客
       link: https://hexo.fluid-dev.com/
-      avatar: /img/favicon.png
+      avatar: /img/fluid.png
     - title: Fluid Docs
       intro: 主题使用指南
       link: https://hexo.fluid-dev.com/docs/
-      avatar: /img/favicon.png
+      avatar: /img/fluid.png
     - title: Fluid Repo
       intro: 主题 GitHub 仓库
       link: https://github.com/fluid-dev/hexo-theme-fluid
-      avatar: /img/favicon.png
+      avatar: /img/fluid.png
   onerror_avatar: /img/avatar.png
   custom:
     enable: false
