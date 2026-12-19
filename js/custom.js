@@ -1,0 +1,198 @@
+/**
+ * Jio_Brandon 博客自定义 JavaScript
+ */
+
+(function() {
+  'use strict';
+
+  // ============================================
+  // 首页 Loading 动画
+  // 流程：白屏 → 逐字出现 → 逐字消失 → 背景图淡入 → 显示 Banner 文字
+  // ============================================
+  function initLoadingScreen() {
+    var headerInner = document.querySelector('.header-inner');
+    if (!document.getElementById('jio-bento') || history.state?.jioY) return;
+
+    // v2.1：Loading 动画每天仅首次访问时显示
+    // 当天已显示过则直接跳过，Banner 元素保持默认可见状态
+    var STORAGE_KEY = 'jio_loading_shown_date';
+    var today = new Date().toDateString();
+    try {
+      if (window.localStorage && localStorage.getItem(STORAGE_KEY) === today) {
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, today);
+    } catch (e) {
+      // localStorage 不可用（隐私模式等）时每次都播放动画
+    }
+
+    // 计算滚动条宽度并补偿，避免锁定/解锁时页面元素左移
+    // 如果浏览器支持 scrollbar-gutter: stable（已通过 CSS 设置），无需此补偿
+    var supportsScrollbarGutter = CSS.supports && CSS.supports('scrollbar-gutter', 'stable');
+    var scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    if (scrollbarWidth > 0 && !supportsScrollbarGutter) {
+      document.body.style.paddingRight = scrollbarWidth + 'px';
+    }
+
+    // 锁定页面滚动，隐藏滚动条
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+
+    // 创建 Loading 遮罩层
+    var loadingScreen = document.createElement('div');
+    loadingScreen.id = 'loading-screen';
+
+    var loadingText = document.createElement('div');
+    loadingText.id = 'loading-text';
+
+    // 为每个字符创建独立 span
+    var text = "WELCOME JIO'S BLOG";
+    var chars = [];
+    for (var i = 0; i < text.length; i++) {
+      var charSpan = document.createElement('span');
+      charSpan.className = 'loading-char';
+      // 空格需要特殊处理
+      charSpan.textContent = text[i] === ' ' ? ' ' : text[i];
+      loadingText.appendChild(charSpan);
+      chars.push(charSpan);
+    }
+
+    // 光标
+    var cursor = document.createElement('span');
+    cursor.className = 'loading-cursor';
+    loadingText.appendChild(cursor);
+
+    loadingScreen.appendChild(loadingText);
+    document.body.appendChild(loadingScreen);
+
+    // 隐藏原始 Banner 文字和背景（loading 完成后再显示）
+    var originalSlogan = document.querySelector('#subtitle');
+    var bannerText = document.querySelector('.banner-text');
+    if (originalSlogan) originalSlogan.style.opacity = '0';
+    if (bannerText) bannerText.style.opacity = '0';
+    if (headerInner) headerInner.style.opacity = '0';
+
+    // --- 第一阶段：逐字出现 ---
+    var charIndex = 0;
+    var typeSpeed = 50; // ms，每个字符出现间隔
+
+    function typeIn() {
+      if (charIndex < chars.length) {
+        chars[charIndex].classList.add('visible');
+        charIndex++;
+        setTimeout(typeIn, typeSpeed);
+      } else {
+        // 全部出现后，停留 300ms，然后开始逐字消失
+        setTimeout(typeOut, 300);
+      }
+    }
+
+    // --- 第二阶段：逐字消失 ---
+    var eraseIndex = chars.length - 1;
+    var eraseSpeed = 30; // ms，每个字符消失间隔（比出现快一点）
+
+    function typeOut() {
+      if (eraseIndex >= 0) {
+        chars[eraseIndex].classList.remove('visible');
+        chars[eraseIndex].classList.add('hidden');
+        eraseIndex--;
+        setTimeout(typeOut, eraseSpeed);
+      } else {
+        // 隐藏光标
+        cursor.style.display = 'none';
+        // 所有字符消失后，白屏淡出 + 背景图淡入
+        setTimeout(fadeOutScreen, 200);
+      }
+    }
+
+    function fadeOutScreen() {
+      loadingScreen.classList.add('fade-out');
+
+      // 淡入 Banner 背景
+      if (headerInner) {
+        headerInner.classList.add('banner-visible');
+      }
+
+      // 白屏淡出后显示 Banner 文字
+      setTimeout(showBannerText, 400);
+    }
+
+    function showBannerText() {
+      if (originalSlogan) {
+        originalSlogan.style.transition = 'opacity 0.5s ease';
+        originalSlogan.style.opacity = '1';
+      }
+      if (bannerText) {
+        bannerText.style.transition = 'opacity 0.5s ease';
+        bannerText.style.opacity = '1';
+      }
+
+    }
+
+    function unlock() {
+      if (!loadingScreen.isConnected) return;
+      loadingScreen.remove();
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+      if (headerInner) headerInner.style.opacity = '';
+      if (originalSlogan) originalSlogan.style.opacity = '';
+      if (bannerText) bannerText.style.opacity = '';
+      window.dispatchEvent(new Event('jio:ready'));
+    }
+    loadingScreen.addEventListener('transitionend', function(e) {
+      if (e.target === loadingScreen && e.propertyName === 'opacity') unlock();
+    });
+    setTimeout(unlock, 3500);
+    // 延迟 100ms 开始打字
+    setTimeout(typeIn, 100);
+  }
+
+  // ============================================
+
+  document.addEventListener('DOMContentLoaded', function() {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash && !scrollY) {
+      initLoadingScreen();
+    }
+    // ----- 滚动条智能显示/隐藏 -----
+    var scrollbarTimer = null;
+    var SCROLLBAR_HIDE_DELAY = 1000;
+    var SCROLLBAR_EDGE = 20; // 鼠标距右边缘多少像素内显示滚动条
+
+    function showScrollbar() {
+      document.documentElement.classList.add('scrollbar-visible');
+      if (scrollbarTimer) {
+        clearTimeout(scrollbarTimer);
+        scrollbarTimer = null;
+      }
+    }
+
+    function hideScrollbarAfterDelay() {
+      if (scrollbarTimer) clearTimeout(scrollbarTimer);
+      scrollbarTimer = setTimeout(function() {
+        document.documentElement.classList.remove('scrollbar-visible');
+      }, SCROLLBAR_HIDE_DELAY);
+    }
+
+    // 滚动时显示滚动条
+    window.addEventListener('scroll', function() {
+      showScrollbar();
+      hideScrollbarAfterDelay();
+    }, { passive: true });
+
+    // 鼠标靠近右侧边缘时显示滚动条
+    document.addEventListener('mousemove', function(e) {
+      if (e.clientX >= window.innerWidth - SCROLLBAR_EDGE) {
+        showScrollbar();
+      } else {
+        hideScrollbarAfterDelay();
+      }
+    }, { passive: true });
+
+    // 鼠标离开页面时隐藏滚动条
+    document.addEventListener('mouseleave', function() {
+      hideScrollbarAfterDelay();
+    });
+
+  });
+})();

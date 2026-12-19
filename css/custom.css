@@ -1,0 +1,752 @@
+/* 引入霞鹜文楷（LXGW WenKai）用于标题 */
+@import url('https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css');
+
+/* ============================================
+   Jio_Brandon 博客自定义样式
+   ============================================ */
+
+/* ----- 标题字体：霞鹜文楷 ----- */
+h1, h2, h3, h4, h5, h6,
+.index-header,
+.jio-bento-cell-title,
+.jio-section-header,
+.jio-featured-title,
+.about-card-title {
+  font-family: 'LXGW WenKai', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+/* ----- 首页 Loading 动画 -----
+   打开网页后先显示白色背景 + 流式文字，文字逐个出现再逐个消失，然后背景图淡入
+*/
+#loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  transition: opacity 0.5s ease, visibility 0.5s ease;
+}
+
+#loading-screen.fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#loading-text {
+  font-family: 'Courier New', 'Noto Sans SC', monospace;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #1a1a2e;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+}
+
+/* 每个字符单独控制 */
+.loading-char {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.loading-char.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.loading-char.hidden {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.loading-cursor {
+  display: none;
+}
+
+/* 首页 Banner 初始隐藏（由 JS 控制），loading 完成后淡入 */
+.header-inner {
+  transition: opacity 1s ease;
+}
+
+.header-inner.banner-visible {
+  opacity: 1 !important;
+}
+
+/* ----- 导航栏主题色覆盖 ----- */
+/* 所有页面：导航栏透明（无毛玻璃效果） */
+.navbar {
+  background-color: rgba(59, 130, 246, 0.08) !important;
+  box-shadow: 0 2px 12px rgba(59, 130, 246, 0.1);
+  transition: background-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+/* 导航栏文字 - 添加文字阴影确保在任何背景上可读 */
+.navbar .navbar-brand,
+.navbar .nav-link,
+.navbar .nav-item .nav-link {
+  color: #ffffff !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5), 0 0 8px rgba(0, 0, 0, 0.2);
+}
+
+.navbar .nav-link:hover,
+.navbar .nav-item .nav-link:hover {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+/* Dog 图标 - 与搜索/暗色切换按钮尺寸对齐，filter 将黑色图标转为白色 */
+.nav-dog-icon {
+  margin-left: 4px;
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+  border-radius: 4px;
+  filter: brightness(0) invert(1);
+  transform: translateY(-1.5px);
+}
+
+html .navbar.scrolled {
+  background: linear-gradient(105deg, #346cdeeb, #5087f2ed 70%, #6984eaed) !important;
+  box-shadow: 0 4px 16px #25589121;
+}
+html[data-user-color-scheme='dark'] .navbar.scrolled {
+  background: #182845eb !important;
+}
+/* ----- 首页 Banner 毛玻璃效果 ----- */
+.index-banner {
+  position: relative;
+}
+
+.index-banner .banner-text {
+  position: relative;
+  z-index: 2;
+}
+
+/* Banner 遮罩层 - 增强毛玻璃感 */
+.index-banner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(59, 130, 246, 0.15) 0%,
+    rgba(0, 0, 0, 0.4) 100%
+  );
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 1;
+}
+
+/* 首页副标题打字机效果增强 */
+.index-slogan {
+  font-family: 'Courier New', 'Noto Sans SC', monospace !important;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Banner 区域 #subtitle 与 Loading 文字保持一致 */
+#subtitle {
+  font-family: 'Courier New', 'Noto Sans SC', monospace !important;
+  font-size: 2rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.12em !important;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* ----- 防止布局偏移：为滚动条预留空间（macOS 覆盖式滚动条不受影响） ----- */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* ----- 滚动条美化（默认透明，滚动/悬停时渐显） ----- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 4px;
+  transition: background 0.4s ease;
+}
+
+/* 滚动条可见状态 */
+html.scrollbar-visible::-webkit-scrollbar-track {
+  background: rgba(241, 241, 241, 0.6);
+}
+
+html.scrollbar-visible::-webkit-scrollbar-thumb {
+  background: #3B82F6;
+}
+
+html.scrollbar-visible::-webkit-scrollbar-thumb:hover {
+  background: #2563EB;
+}
+
+/* 暗色模式滚动条 */
+[data-user-color-scheme="dark"] html.scrollbar-visible::-webkit-scrollbar-track,
+html[data-user-color-scheme="dark"].scrollbar-visible::-webkit-scrollbar-track {
+  background: rgba(44, 62, 80, 0.6);
+}
+
+[data-user-color-scheme="dark"] html.scrollbar-visible::-webkit-scrollbar-thumb,
+html[data-user-color-scheme="dark"].scrollbar-visible::-webkit-scrollbar-thumb {
+  background: #4a9eff;
+}
+
+/* Firefox 滚动条样式 */
+html {
+  scrollbar-color: transparent transparent;
+  scrollbar-width: thin;
+}
+
+html.scrollbar-visible {
+  scrollbar-color: #3B82F6 transparent;
+}
+
+/* ----- 内容区顶部间距缩减 ----- */
+/* 首页 Bento 布局下 #board 上边距由 .jio-home-page #board .container 提供；
+   非首页沿用 v2.0 的 1.2rem 上边距，避免内容紧贴 #board 上边缘 */
+#board {
+  padding-top: 0;
+  padding-bottom: 2rem;
+  /* 覆盖 Fluid 主题 #board 的重阴影：原值 0 17px 50px rgba(0,0,0,0.19) 过重 */
+  -webkit-box-shadow: none;
+  box-shadow: none;
+}
+
+html:not(.jio-home-page) #board {
+  padding-top: 1.2rem;
+}
+
+.post-item {
+  border-radius: 12px;
+  overflow: hidden;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.post-item:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 32px rgba(59, 130, 246, 0.15);
+}
+
+/* ----- 按钮和标签主题色 ----- */
+.tag-link,
+.category-link {
+  transition: all 0.3s ease;
+}
+
+.tag-link:hover,
+.category-link:hover {
+  background-color: #3B82F6 !important;
+  color: #ffffff !important;
+  border-color: #3B82F6 !important;
+}
+
+/* ----- 分页美化 ----- */
+.pagination .page-item.active .page-link {
+  background-color: #3B82F6;
+  border-color: #3B82F6;
+}
+
+.pagination .page-link:hover {
+  color: #3B82F6;
+}
+
+/* ----- 返回顶部按钮 ----- */
+.back-to-top {
+  background-color: #3B82F6 !important;
+  border-color: #3B82F6 !important;
+  transition: all 0.3s ease;
+}
+
+.back-to-top:hover {
+  background-color: #2563EB !important;
+  border-color: #2563EB !important;
+  transform: translateY(-2px);
+}
+
+/* ----- 关于页面头像 ----- */
+.about-avatar {
+  border: none;
+  box-shadow: none;
+}
+
+/* ----- 代码块美化 ----- */
+pre {
+  border-radius: 8px;
+}
+
+/* ----- 链接高亮 ----- */
+a {
+  transition: color 0.2s ease;
+}
+
+.post-content a {
+  color: #3B82F6;
+  border-bottom: 1px dashed #3B82F6;
+}
+
+.post-content a:hover {
+  color: #2563EB;
+  border-bottom-style: solid;
+}
+
+/* ----- 表格美化 ----- */
+.post-content table {
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.post-content table th {
+  background-color: #3B82F6;
+  color: #ffffff;
+}
+
+/* ----- 引用块美化 ----- */
+.post-content blockquote {
+  border-left: 4px solid #3B82F6;
+  background-color: rgba(59, 130, 246, 0.05);
+  border-radius: 0 8px 8px 0;
+}
+
+/* ----- 目录导航美化（左侧 TOC） ----- */
+.toc-body {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.toc-body .toc-item.active > .toc-link {
+  background-color: rgba(59, 130, 246, 0.1);
+  color: #3B82F6;
+  border-left: 3px solid #3B82F6;
+}
+
+@media (max-width: 768px) {
+  .index-slogan {
+    font-size: 1.5rem !important;
+    letter-spacing: 0.08em;
+  }
+
+  .navbar {
+    background-color: transparent !important;
+  }
+
+}
+
+/* ============================================
+   v2.1 设计系统
+   ============================================ */
+
+:root {
+  /* 主色：降低饱和度的蓝 */
+  --jio-primary: #3B82F6;
+  --jio-primary-dark: #2563EB;
+  --jio-primary-light: #60A5FA;
+  /* 辅助色：标签 / 分类 / 强调 / 友链 */
+  --jio-tag: #8B5CF6;
+  --jio-category: #10B981;
+  --jio-accent: #F59E0B;
+  --jio-link: #06B6D4;
+  /* 已读链接色 */
+  --jio-visited: #8B5CF6;
+  /* 正文阅读宽度 */
+  --jio-post-width: 1230px;
+}
+
+/* ============================================
+   v2.1 Bento 首页区域
+   ============================================ */
+.jio-bento-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* 首页大图与 Bento 的间距，桌面和窄屏共用这个倍率 */
+  --bento-gap-scale: 1.25;
+  padding: calc(28px * var(--bento-gap-scale)) 16px 16px;
+  box-sizing: border-box;
+}
+
+.jio-bento {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(150px, auto);
+  gap: 16px;
+  width: 100%;
+  max-width: 1200px;
+}
+
+/* --- 格子位置分配（4 列网格） --- */
+/* 精选文章：左上 3 列 x 2 行 */
+.jio-bento-featured {
+  grid-column: 1 / 4;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+/* 关于我：右上 */
+.jio-bento-about {
+  grid-column: 4 / 5;
+  grid-row: 1 / 2;
+  text-align: center;
+}
+
+/* 热门标签：右中 */
+.jio-bento-tags {
+  grid-column: 4 / 5;
+  grid-row: 2 / 3;
+}
+
+/* 最新文章：左下 2 列 */
+.jio-bento-latest {
+  grid-column: 1 / 3;
+  grid-row: 3 / 4;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 友链 */
+.jio-bento-links {
+  grid-column: 3 / 4;
+  grid-row: 3 / 4;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 文章分类（替换原 RSS 卡片） */
+.jio-bento-categories {
+  grid-column: 4 / 5;
+  grid-row: 3 / 4;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Bento 响应式：移动端全部堆叠单列 --- */
+@media (max-width: 900px) {
+  .jio-bento-wrap {
+    min-height: auto;
+    padding: calc(16px * var(--bento-gap-scale)) 12px 24px;
+  }
+
+  .jio-bento {
+    grid-template-columns: 1fr;
+  }
+
+  .jio-bento-featured,
+  .jio-bento-about,
+  .jio-bento-latest,
+  .jio-bento-tags,
+  .jio-bento-links,
+  .jio-bento-categories {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  .jio-featured-cover {
+    min-height: 160px;
+  }
+}
+
+/* v2.1 文章卡片统一：左文右图，图片贴合卡片右侧圆角，撑满卡片高度 */
+@media (min-width: 768px) {
+  .index-card {
+    flex-direction: row-reverse;
+  }
+  .index-img {
+    padding-right: 0;
+  }
+  .index-img a {
+    display: block;
+    height: 100%;
+  }
+  .index-img img {
+    height: 100%;
+    border-radius: 0 8px 8px 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+  }
+}
+
+.index-card {
+  border-radius: 8px !important;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+  min-height: 10rem; /* 与有图卡片的封面图高度一致，统一所有卡片高度 */
+  overflow: hidden;
+  background: #fff;
+  margin-bottom: 20px;
+  padding: 0;
+  transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+.index-card:hover {
+  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.10) !important;
+  transform: translateY(-2px);
+}
+
+[data-user-color-scheme="dark"] .index-card {
+  background: #252d38;
+  border-color: #364151;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+}
+
+[data-user-color-scheme="dark"] .index-card:hover {
+  box-shadow: 0 12px 32px rgba(59, 130, 246, 0.2);
+}
+
+[data-user-color-scheme="dark"] .index-excerpt {
+  color: #858b94;
+}
+
+/* 文章摘要：显示在标题+元信息下方，限2行 */
+.index-excerpt {
+  order: 1;
+  height: auto;               /* 覆盖 Fluid 的固定 3 行高度 */
+  font-size: 0.9rem;
+  color: #718096;
+  line-height: 1.6;
+  margin-top: 0.75rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Fluid 主题在子级 div 上设了 line-clamp:3 + line-height:1.4rem，覆盖 */
+.index-excerpt > div {
+  line-height: inherit;
+  -webkit-line-clamp: 2;
+}
+
+/* 无封面卡片：摘要限宽 + 行数对齐 */
+.index-excerpt__noimg {
+  max-height: calc(0.9rem * 1.6 * 2 + 0.1rem);
+}
+
+@media (min-width: 768px) {
+  .index-excerpt__noimg {
+    max-width: 66.67%;  /* 与带封面卡片的 col-md-8 文字区域右边界对齐 */
+  }
+}
+
+/* 卡片文本区：增加上、下、左侧留白，右侧保持 Bootstrap 默认 15px */
+.index-info {
+  padding-top: 2.5rem;
+  padding-bottom: 2.5rem;
+  padding-left: 50px;
+}
+
+/* ============================================
+   v2.1 字号层级
+   ============================================ */
+.index-header {
+  font-size: 1.5rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+.post-metas {
+  font-size: 0.8rem;
+}
+
+/* ============================================
+   v2.1 正文阅读宽度
+   ============================================ */
+/* 文章页正文限宽 960px，保证阅读体验；
+   首页、分类页等列表容器不额外限宽，避免 Bento 下方出现大面积空白 */
+.post-content {
+  max-width: var(--jio-post-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* 全站容器统一宽度：与 Bento 网格对齐
+   Bento 内容区 max-width 为 1200px，Bootstrap container 自带 15px 左右 padding，
+   因此容器设为 1230px，使内容实际宽度与首页 Bento 网格对齐 */
+.jio-home-page .container.nopadding-x-md,
+.jio-home-page #board .container,
+html:not(.jio-home-page) .container.nopadding-x-md,
+html:not(.jio-home-page) #board .container {
+  max-width: 1230px;
+}
+
+/* 文章页（post）：侧栏左右分离控制
+   - 左侧栏（分类导航/面包屑）：仅去内边距，独立于 TOC
+   - 右侧栏（TOC 目录）：动态偏移缩小正文与目录间距
+   当屏幕 > ~1845px 时，正文容器 max-width:1230px 不再扩展，
+   但 Bootstrap 网格列仍按比例拉宽 → 间隙 = 1/3*VW - 615px。
+   公式 min(0, -33.33vw + 630px) 动态抵消：
+   - 小屏（≤1850px）：min(0,正值)=0，不动
+   - 大屏（2560px）：min(0,-223px)= -223px，间隙缩至 ~15px */
+@media (min-width: 992px) {
+  /* 左侧栏：分类导航（面包屑） */
+  .jio-post-page .row > .side-col.col-lg-2:first-child {
+    padding-left: 0;
+  }
+
+  /* 右侧栏：TOC 目录 */
+  .jio-post-page .row > .side-col.col-lg-2:last-child {
+    padding-left: 0;
+    transform: translateX(min(0px, calc(-33.33vw + 630px)));
+  }
+}
+
+/* 首页文章列表大卡片：与 Bento 单元格保持一致的圆角、边框、阴影与内边距 */
+.jio-home-page #board .container {
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: none;
+  padding: 20px;
+}
+
+.jio-home-page #board .col-12.col-md-10 {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+
+/* ============================================
+   v2.1 链接 visited 状态色
+   ============================================ */
+.post-content a:visited {
+  color: var(--jio-visited);
+  border-bottom-color: var(--jio-visited);
+}
+
+.index-header a:visited {
+  color: #94a3b8;
+}
+
+.jio-bento-latest-item a:visited .jio-bento-latest-title {
+  color: #94a3b8;
+}
+
+/* ============================================
+   v2.1 面包屑导航
+   ============================================ */
+.jio-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: var(--jio-post-width);
+  margin: 0 auto 24px;
+  padding-left: 120px;
+  padding-top: 24px;
+  padding-bottom: 20px;
+  font-size: 0.82rem;
+}
+
+.jio-breadcrumb-link {
+  color: #718096;
+  text-decoration: none;
+  transition: color 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.jio-breadcrumb-link:hover {
+  color: var(--jio-primary);
+  text-decoration: none;
+}
+
+.jio-breadcrumb-sep {
+  color: #cbd5e0;
+}
+
+.jio-breadcrumb-current {
+  color: #3c4858;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
+[data-user-color-scheme="dark"] .jio-breadcrumb-current {
+  color: #c4c6c9;
+}
+
+[data-user-color-scheme="dark"] .jio-breadcrumb-sep {
+  color: #4a5568;
+}
+
+/* ============================================
+   v2.1 分页组件：当前页高亮 + 上下页按钮
+   ============================================ */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 32px 0 8px;
+}
+
+.pagination .page-number,
+.pagination .extend {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #fff;
+  color: #3c4858;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.pagination .page-number:hover,
+.pagination .extend:hover {
+  border-color: var(--jio-primary);
+  color: var(--jio-primary);
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.pagination .page-number.current {
+  background: var(--jio-primary);
+  border-color: var(--jio-primary);
+  color: #fff;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.pagination .space {
+  color: #a0aec0;
+  letter-spacing: 2px;
+}
+
+[data-user-color-scheme="dark"] .pagination .page-number,
+[data-user-color-scheme="dark"] .pagination .extend {
+  background: #252d38;
+  border-color: #364151;
+  color: #c4c6c9;
+}
+
+[data-user-color-scheme="dark"] .pagination .page-number.current {
+  background: var(--jio-primary);
+  border-color: var(--jio-primary);
+  color: #fff;
+}

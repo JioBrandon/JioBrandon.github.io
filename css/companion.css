@@ -1,0 +1,152 @@
+.companion {
+  inset: 0;
+  pointer-events: none;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.companion [hidden] {
+  display: none !important;
+}
+.companion > button,
+#fish-menu {
+  position: fixed;
+  pointer-events: auto;
+}
+.companion .mascot {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  isolation: isolate;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.companion .mascot.dragging {
+  cursor: grabbing;
+}
+.companion .mascot:focus-visible {
+  background: var(--soft-blue);
+  outline: none;
+}
+.companion .return-companion {
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 88px);
+  color: var(--accent);
+  width: 30px;
+  height: 38px;
+  border-radius: 18px 0 0 18px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+}
+.companion .mini-face {
+  clip-path: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--soft-blue);
+  border: 2px solid var(--paper);
+  box-shadow: 0 5px 14px #11234c27;
+}
+/* Preserve the shared 640 × 360 frame. The feet stay at y=330 in each clip.
+   Transparent margins and magic effects never enlarge the drag target. */
+.companion .mascot :is(video, img) {
+  position: absolute;
+  pointer-events: none;
+  height: 112.5%;
+  width: auto;
+  max-width: none;
+  top: -6.25%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.companion .mascot img {
+  top: 0;
+  height: 100%;
+}
+.companion .mascot .face-left {
+  transform: translateX(-50%) scaleX(-1);
+}
+.companion .mascot.mini-face video {
+  height: 204%;
+  top: -29%;
+}
+.companion .mascot.mini-face img {
+  height: 181%;
+  top: -18%;
+}
+
+.companion .mini-face:focus-visible {
+  outline: 2px solid var(--accent);
+}
+#fish-menu {
+  display: flex;
+  flex-direction: column;
+  width: min(232px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 5px;
+  gap: 5px;
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  background: var(--paper);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--lift);
+}
+#fish-menu.above {
+  flex-direction: column-reverse;
+}
+.fish-controls,
+#fish-tricks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+}
+#fish-menu button {
+  min-height: 38px;
+  border-radius: 15px;
+  font-size: 14px;
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+#fish-menu [data-action='pet'],
+#fish-menu button:hover,
+#fish-menu button:focus-visible {
+  background: var(--soft-blue);
+  color: var(--accent);
+}
+#fish-menu [aria-expanded='true'] {
+  color: white;
+  background: #356de2;
+}
+#fish-menu [data-action='hide'] {
+  color: var(--soft-ink);
+}
+#fish-tricks {
+  grid-template-columns: repeat(2, 1fr);
+  padding: 4px;
+  background: var(--muted-bg);
+  border-radius: 15px;
+}
+#fish-tricks button {
+  font-size: 13px;
+  border-radius: 12px;
+}
+.companion:not([hidden]) .mascot,
+.sound-dock:not([hidden]) .record {
+  animation: jio-appear 0.24s ease-out;
+}
+@keyframes jio-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .companion:not([hidden]) .mascot,
+  .sound-dock:not([hidden]) .record {
+    animation: none;
+  }
+}
