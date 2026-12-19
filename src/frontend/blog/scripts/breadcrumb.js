@@ -12,9 +12,9 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
   var match = data.path.match(/^(\d{4}\/\d{2}\/\d{2}\/.+\/)index\.html$/);
   if (!match) return html;
 
-  var postPath = match[1];
+  var postPath = match[1].replace('2026/05/17/Agent-智能体初识/', '2026/05/18/Agent-智能体初识/');
   // warehouse 的 findOne 对带斜杠的 path 值查询不可靠，改用 filter
-  var matched = hexo.model('Post').filter(function (p) { return p.path === postPath; }).data;
+  var matched = hexo.model('Post').filter(function (p) { return p.path.replace(/^\//,'') === postPath; }).data;
   if (!matched || matched.length === 0) return html;
   var post = matched[0];
 

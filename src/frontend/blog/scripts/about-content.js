@@ -1,118 +1,126 @@
-/**
- * 关于页 Steam/Bangumi 内容注入脚本
- * 读取插件缓存数据，在 about/index.html 对应卡片内注入紧凑展示内容
- */
-var fs = require('fs');
-var path = require('path');
+'use strict';
 
-hexo.extend.filter.register('after_render:html', function (html, data) {
-  if (!data.path || data.path !== 'about/index.html') return html;
+const fs = require('node:fs');
+const path = require('node:path');
 
-  // --- Steam 游戏库 ---
-  var steamPlaceholder = '<p style="text-align:center; color: #718096; padding: 20px 0;">\n      前往 <a href="/steamgames/" target="_blank">Steam 游戏库</a> 查看我的游戏收藏\n    </p>';
-  var steamData = loadSteamData();
-  if (steamData.length > 0) {
-    var steamHtml = buildSteamContent(steamData);
-    html = html.replace(steamPlaceholder, steamHtml);
-  }
-
-  // --- 追番列表 ---
-  var bangumiPlaceholder = '<p style="text-align:center; color: #718096; padding: 20px 0;">\n      前往 <a href="/bangumi.html" target="_blank">番剧清单</a> 查看我的追番列表\n    </p>';
-  var bangumiData = loadBangumiData();
-  if (bangumiData.length > 0) {
-    var bangumiHtml = buildBangumiContent(bangumiData);
-    html = html.replace(bangumiPlaceholder, bangumiHtml);
-  }
-
-  return html;
+hexo.extend.filter.register('before_generate', () => {
+  const profile = JSON.parse(fs.readFileSync(path.join(hexo.source_dir, '_data/profile.json'), 'utf8'));
+  const about = hexo.theme.config.about;
+  const classes = { GitHub: 'github-fill', Bilibili: 'bilibili-fill', QQ: 'qq-fill' };
+  Object.assign(about, {
+    name: profile.name,
+    intro: profile.intro,
+    avatar: profile.avatar,
+    icons: profile.socials.map((s) => ({
+      class: 'iconfont icon-' + (classes[s.label] || 'link-fill'),
+      link: s.url,
+      tip: s.label,
+    })),
+  });
+  hexo.theme.config.jioPlaylist = profile.playlist;
 });
 
-/**
- * 加载 Steam 缓存数据
- */
-function loadSteamData() {
-  var steamId = hexo.config.steam && hexo.config.steam.steamId;
-  if (!steamId) return [];
-  var filePath = path.join(hexo.source_dir, '_data', steamId + '.json');
-  if (!fs.existsSync(filePath)) return [];
-  try {
-    var games = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    // 按游玩时间降序排列
-    games.sort(function (a, b) { return b.playtime_forever - a.playtime_forever; });
-    return games;
-  } catch (e) {
-    return [];
-  }
-}
+hexo.extend.filter.register('after_render:html', (html, data) => {
+  if (data.path !== 'about/index.html') return html;
+  return html.replace('<html ', '<html class="jio-about-page" ');
+});
 
-/**
- * 加载 Bangumi 缓存数据
- */
-function loadBangumiData() {
-  var filePath = path.join(hexo.source_dir, '_data', 'bangumi-gallery', 'bangumi.json');
-  if (!fs.existsSync(filePath)) return [];
-  try {
-    var raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    var list = raw.completed || [];
-    // 按评分降序
-    list.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
-    return list;
-  } catch (e) {
-    return [];
-  }
-}
-
-/**
- * 构建 Steam 展示 HTML
- * 紧凑行列表：缩略图 + 游戏名 + 游玩时长，容器固定高度可滚动
- */
-function buildSteamContent(games) {
-  var html = '<div class="jio-steam-list">';
-  for (var i = 0; i < games.length; i++) {
-    var g = games[i];
-    var hours = (g.playtime_forever / 60).toFixed(1);
-    var url = 'https://store.steampowered.com/app/' + g.appid + '/';
-    var img = 'https://cdn.cloudflare.steamstatic.com/steam/apps/' + g.appid + '/capsule_184x69.jpg';
-    html += '<a class="jio-steam-row" href="' + escAttr(url) + '" target="_blank" rel="noopener">';
-    html += '<img class="jio-steam-thumb" src="' + escAttr(img) + '" alt="' + escAttr(g.name) + '" loading="lazy" referrerpolicy="no-referrer">';
-    html += '<span class="jio-steam-name">' + escHtml(g.name) + '</span>';
-    if (g.playtime_forever > 0) {
-      html += '<span class="jio-steam-hours">' + hours + ' h</span>';
+const icons = require('simple-icons');
+const { render } = require('../source/js/profile-view');
+const { game, anime } = require('../lib/library');
+const catalog = Object.values(icons).filter((icon) => icon.slug && icon.path);
+const common =
+  'github bilibili tencentqq docker python pandas pytorch scikitlearn huggingface langchain mysql postgresql redis java openjdk openai gemini typescript javascript vuedotjs react nodedotjs fastapi go rust kubernetes django flask anaconda git cplusplus linux ubuntu tensorflow jupyter numpy springboot tailwindcss css3 html5 mongodb vite nuxt nextdotjs swift kotlin obsidian amazonwebservices notion'.split(
+    ' '
+  );
+let context, snapshot;
+hexo.extend.filter.register(
+  'before_generate',
+  function () {
+    const profile = this.locals.get('data').profile;
+    const wanted = new Set([
+      ...common,
+      ...profile.tech.map((t) => t.name.toLowerCase().replace(/[^a-z0-9]/g, '')),
+    ]);
+    const routes = {};
+    for (const [name, model] of [
+      ['tag', 'Tag'],
+      ['category', 'Category'],
+    ]) {
+      for (const t of hexo.model(model).toArray()) {
+        if (t.posts?.length) routes[name + ':' + t.name] = '/' + t.path;
+      }
     }
-    html += '</a>';
-  }
-  html += '</div>';
-  return html;
-}
+    context = { routes, icons: catalog.filter((i) => wanted.has(i.slug)).map((i) => i.slug) };
+    const data = this.locals.get('data');
+    const shows = data['bangumi-gallery/bangumi'] || {};
+    snapshot = {
+      steam: (data[hexo.config.steam.steamId] || []).map(game),
+      bangumi: ['doing', 'completed', 'plan'].flatMap((group) =>
+        (shows[group] || []).map((row) => anime(row, group))
+      ),
+    };
+  },
+  80
+);
 
-/**
- * 构建 Bangumi 展示 HTML
- * 紧凑网格：封面图 + 名称，容器固定高度可滚动
- */
-function buildBangumiContent(list) {
-  var html = '<div class="jio-bangumi-list">';
-  for (var i = 0; i < list.length; i++) {
-    var item = list[i];
-    var img = 'https://lain.bgm.tv/pic/cover/l' + (item.image || '');
-    var bgmUrl = 'https://bgm.tv/subject/' + (item.subject_id || '');
-    html += '<a class="jio-bangumi-item" href="' + escAttr(bgmUrl) + '" target="_blank" rel="noopener" title="' + escAttr(item.name) + (item.score ? ' ★' + item.score : '') + '">';
-    html += '<img class="jio-bangumi-cover" src="' + escAttr(img) + '" alt="' + escAttr(item.name) + '" loading="lazy" referrerpolicy="no-referrer">';
-    html += '<span class="jio-bangumi-name">' + escHtml(item.name) + '</span>';
-    if (item.score) {
-      html += '<span class="jio-bangumi-score">★' + item.score + '</span>';
+hexo.extend.generator.register('jio-brands', () =>
+  catalog
+    .filter((i) => context.icons.includes(i.slug))
+    .map((i) => ({
+      path: 'brand/' + i.slug + '.svg',
+      data:
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#' +
+        i.hex +
+        '" d="' +
+        i.path +
+        '"/></svg>',
+    }))
+);
+
+function json(data) {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+hexo.extend.helper.register('profile_html', function () {
+  return (
+    render(this.site.data.profile, context) +
+    '<script type="application/json" id="jio-context">' +
+    json(context) +
+    '</script>'
+  );
+});
+function gallery(name, full = false) {
+  const id = name === 'steam' ? 'about-steam' : 'about-anime';
+  return (
+    '<section class="profile-panel" id="' +
+    id +
+    '" data-gallery="' +
+    name +
+    '" ' +
+    (full ? 'data-full' : '') +
+    '>' +
+    '<script type="application/json">' +
+    json(snapshot[name]) +
+    '</script></section>'
+  );
+}
+hexo.extend.helper.register('jio_gallery', (name) => gallery(name));
+
+// Keep the two historical URLs, but share the responsive renderer and lifecycle
+// with About. The plugins' inline global variables cannot survive repeated visits.
+hexo.extend.filter.register(
+  'before_generate',
+  function () {
+    for (const [generator, kind, url, title] of [
+      ['steamgames', 'steam', 'steamgames/index.html', 'Steam 游戏库'],
+      ['bangumi-gallery', 'bangumi', 'bangumi.html', '追番列表'],
+    ]) {
+      hexo.extend.generator.register(generator, () => ({
+        path: url,
+        layout: ['page'],
+        data: { title, content: gallery(kind, true), banner_img_height: 38 },
+      }));
     }
-    html += '</a>';
-  }
-  html += '</div>';
-  return html;
-}
-
-function escHtml(str) {
-  if (!str) return '';
-  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function escAttr(str) {
-  if (!str) return '';
-  return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
+  },
+  90
+);

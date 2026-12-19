@@ -1,0 +1,277 @@
+:root {
+  --jio-hero: url('/assets/jio/hero-2160.webp');
+  --ink: #192844;
+  --soft-ink: #576984;
+  --muted-bg: #f1f5fc;
+  --paper: #fff;
+  --hairline: #dce5f1;
+  --accent: #2464df;
+  --soft-blue: #eaf2ff;
+  --lift: 0 8px 32px rgba(55, 86, 135, 0.09), 0 2px 5px rgba(55, 86, 135, 0.04);
+}
+html[data-user-color-scheme='dark'] {
+  --paper: #1e293c;
+  --ink: #ecf3ff;
+  --soft-ink: #b2c1d8;
+  --muted-bg: #111a2b;
+  --hairline: #33455f;
+  --accent: #84baff;
+  --soft-blue: #233d62;
+  --lift: 0 8px 32px #070d1b33;
+  color-scheme: dark;
+}
+@media (max-width: 760px) {
+  :root {
+    --jio-hero: url('/assets/jio/hero-960.webp');
+  }
+}
+body {
+  background: var(--muted-bg);
+}
+html {
+  scroll-padding-top: 74px;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+#navbar [aria-current='page'] {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+#loading-text {
+  font-size: clamp(1rem, 5.4vw, 2rem);
+}
+#banner .scroll-down-bar {
+  cursor: pointer;
+}
+#scroll-top-button {
+  right: 18px !important;
+  bottom: var(--jio-top-offset, 18px) !important;
+}
+#scroll-top-button[hidden],
+[hidden].jio-overlay {
+  display: none !important;
+}
+.jio-overlay {
+  position: fixed;
+  z-index: 1020;
+  color: var(--ink);
+  font:
+    15px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Microsoft Yahei',
+    sans-serif;
+  letter-spacing: 0;
+}
+.jio-overlay button {
+  background: none;
+  color: inherit;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.jio-action {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.jio-action:hover,
+.jio-action[aria-pressed='true'] {
+  background: var(--soft-blue);
+  color: var(--accent);
+}
+.jio-overlay svg,
+.jio-icon {
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.22em;
+  flex-shrink: 0;
+}
+#jio-route-error {
+  position: fixed;
+  inset: auto 1em 2em;
+  margin: auto;
+  max-width: 480px;
+  z-index: 9996;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--lift);
+  padding: 16px;
+  border-radius: 12px;
+  text-align: center;
+}
+#jio-route-error button {
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+html.jio-navigating:after {
+  content: '';
+  position: fixed;
+  z-index: 9998;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, transparent, #67e8ff, transparent);
+  animation: jio-busy 1s infinite;
+}
+@keyframes jio-busy {
+  from {
+    transform: translateX(-90%);
+  }
+  to {
+    transform: translateX(90%);
+  }
+}
+.jio-preview {
+  background: transparent;
+  max-width: 98vw;
+  max-height: 98vh;
+  padding: 0;
+  border: none;
+  cursor: zoom-out;
+}
+.jio-preview::backdrop {
+  background: #07111dda;
+}
+.jio-preview img {
+  max-width: 95vw;
+  max-height: 94vh;
+  object-fit: contain;
+}
+main .markdown-body img {
+  cursor: zoom-in;
+}
+.jio-copy {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  border: 1px solid var(--hairline);
+  padding: 0.12rem 0.5rem;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--soft-ink);
+  font-size: 0.78rem;
+  z-index: 2;
+}
+.jio-copy:hover {
+  color: var(--accent);
+}
+.jio-anchor {
+  opacity: 0;
+  margin-left: 8px;
+}
+.markdown-body :is(h1, h2, h3, h4, h5, h6):hover .jio-anchor,
+.jio-anchor:focus {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+#toc-body .toc-toggle {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: 1.1rem;
+}
+#toc-body .toc-list-item {
+  display: block;
+}
+#toc-body .tocbot-link {
+  display: inline;
+  overflow-wrap: anywhere;
+}
+#toc-body .tocbot-active-link {
+  color: var(--accent);
+}
+#navbar .navbar-brand {
+  text-decoration: none;
+}
+html.jio-home-page #banner #subtitle {
+  font-size: clamp(1.15rem, 2.2vw, 1.9rem);
+}
+.jio-bento-wrap {
+  min-height: auto;
+  align-items: flex-start;
+}
+.resource-title {
+  font-size: 1.25rem;
+  margin: 2rem 0 1rem;
+}
+@media (max-width: 900px) {
+  .jio-bento-latest {
+    order: -1;
+  }
+  .jio-bento-featured {
+    order: -2;
+  }
+}
+/* Keep parallax inside its illustration; never paint over the first card. */
+.header-inner {
+  overflow: clip;
+}
+#navbar .navbar-brand {
+  text-decoration: none !important;
+}
+#navbar-toggler-btn {
+  margin-left: auto;
+}
+html.jio-home-page .jio-bento-cell:hover {
+  transform: none;
+}
+@media (max-width: 991px) {
+  #scroll-top-button {
+    right: 65px !important;
+    bottom: auto !important;
+    top: 10px;
+    width: 34px;
+    height: 34px;
+    z-index: 1031;
+    color: white;
+    background: transparent !important;
+    box-shadow: none;
+  }
+  #scroll-top-button i {
+    font-size: 20px;
+    color: inherit;
+  }
+  #navbar .navbar-brand {
+    max-width: calc(100% - 100px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: clamp(0.9rem, 4.6vw, 1.18rem);
+  }
+  body:has(#admin-toolbar-btn:not([hidden])) #navbar .navbar-brand {
+    max-width: calc(100% - 142px);
+  }
+  body.mobile-menu-open #scroll-top-button,
+  body.mobile-menu-open #admin-toolbar-btn {
+    visibility: hidden;
+  }
+  #mobile-grid-menu .mobile-grid-cell a {
+    color: #fff;
+  }
+}
+
+/* Fluid's outer board is only a layout slot on article listing pages. */
+html.jio-home-page #board,
+html:has(.index-card) main #board {
+  background: transparent;
+  box-shadow: none;
+  padding-block: 0;
+  border: 0;
+  margin-top: 0 !important;
+}

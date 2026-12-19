@@ -1,0 +1,19 @@
+<%
+page.layout = 'about'
+page.title = '关于'
+page.subtitle = '关于我'
+page.banner_img = page.banner_img || theme.about.banner_img
+page.banner_img_height = 39
+page.banner_mask_alpha = theme.about.banner_mask_alpha
+%>
+<section class="jio-about" data-profile>
+  <div id="profile-content"><%- profile_html() %></div>
+  <div class="about-media">
+    <%- jio_gallery('steam') %>
+    <section class="profile-panel" id="about-music">
+      <h2><i data-icon="music"></i>音乐盒</h2><div data-music-slot></div>
+    </section>
+    <%- jio_gallery('bangumi') %>
+  </div>
+  <%- page.content %>
+</section>

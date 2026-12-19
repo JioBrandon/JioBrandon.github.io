@@ -11,11 +11,7 @@
   // ============================================
   function initLoadingScreen() {
     var headerInner = document.querySelector('.header-inner');
-    var isHomePage = document.querySelector('.index-page') !== null ||
-                     document.querySelector('.index-slogan') !== null ||
-                     (headerInner && headerInner.style.height === '100vh');
-
-    if (!isHomePage) return;
+    if (!document.getElementById('jio-bento') || history.state?.jioY) return;
 
     // v2.1：Loading 动画每天仅首次访问时显示
     // 当天已显示过则直接跳过，Banner 元素保持默认可见状态
@@ -131,94 +127,33 @@
         bannerText.style.opacity = '1';
       }
 
-      // 使用 transitionend 事件确保 fade-out 动画完成后再移除元素
-      //（Windows 上 setTimeout 可能在 transition 完成前触发，导致渐隐效果被截断）
-      loadingScreen.addEventListener('transitionend', function handler(e) {
-        if (e.propertyName !== 'opacity') return;
-        loadingScreen.removeEventListener('transitionend', handler);
-        if (loadingScreen.parentNode) {
-          loadingScreen.parentNode.removeChild(loadingScreen);
-        }
-        // 恢复页面滚动
-        document.documentElement.style.overflow = '';
-        document.body.style.overflow = '';
-        document.body.style.paddingRight = '';
-      });
     }
 
+    function unlock() {
+      if (!loadingScreen.isConnected) return;
+      loadingScreen.remove();
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+      if (headerInner) headerInner.style.opacity = '';
+      if (originalSlogan) originalSlogan.style.opacity = '';
+      if (bannerText) bannerText.style.opacity = '';
+      window.dispatchEvent(new Event('jio:ready'));
+    }
+    loadingScreen.addEventListener('transitionend', function(e) {
+      if (e.target === loadingScreen && e.propertyName === 'opacity') unlock();
+    });
+    setTimeout(unlock, 3500);
     // 延迟 100ms 开始打字
     setTimeout(typeIn, 100);
   }
 
   // ============================================
-  // DOM 加载完成后执行
-  // ============================================
+
   document.addEventListener('DOMContentLoaded', function() {
-
-    // ----- 修复外部图片：立即移除 lazyload 属性，防止 loading.gif 覆盖真实图片 -----
-    var externalImgs = document.querySelectorAll('img.personal-tag-icon-img[lazyload], img.jio-steam-thumb[lazyload]');
-    for (var ti = 0; ti < externalImgs.length; ti++) {
-      externalImgs[ti].removeAttribute('srcset');
-      externalImgs[ti].removeAttribute('lazyload');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash && !scrollY) {
+      initLoadingScreen();
     }
-
-    // ----- 首页 Loading 动画 -----
-    initLoadingScreen();
-
-    // ----- 导航栏滚动效果 -----
-    // 所有页面：Banner 背景图区域透明，滚动到内容区后显示实色 #1E90FF
-    var navbar = document.querySelector('.navbar');
-    var banner = document.querySelector('.header-inner');
-
-    if (navbar && banner) {
-      var bannerHeight = banner.offsetHeight || window.innerHeight;
-
-      function updateNavbar() {
-        var scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-        if (scrollTop > bannerHeight * 0.8) {
-          navbar.classList.add('scrolled');
-        } else {
-          navbar.classList.remove('scrolled');
-        }
-      }
-
-      window.addEventListener('scroll', updateNavbar);
-      updateNavbar();
-    }
-
-    // ----- 首页 Banner 文字增强效果 -----
-    var sloganEl = document.querySelector('.index-slogan');
-    if (sloganEl) {
-      sloganEl.style.textShadow = '0 0 20px rgba(59, 130, 246, 0.6), 0 2px 12px rgba(0, 0, 0, 0.5)';
-    }
-
-    // ----- 文章卡片进入动画（首页卡片类名为 .index-card） -----
-    var postItems = document.querySelectorAll('.index-card');
-    if (postItems.length > 0) {
-      var observer = new IntersectionObserver(function(entries) {
-        entries.forEach(function(entry, index) {
-          if (entry.isIntersecting) {
-            setTimeout(function() {
-              entry.target.style.opacity = '1';
-              entry.target.style.transform = 'translateY(0)';
-            }, index * 100);
-            observer.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.1 });
-
-      postItems.forEach(function(item) {
-        item.style.opacity = '0';
-        item.style.transform = 'translateY(20px)';
-        item.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
-        observer.observe(item);
-      });
-    }
-
-    // ----- 欢迎语控制台输出 -----
-    console.log('%c☕ WELCOME TO JIO\'S BLOG', 'color: #3B82F6; font-size: 20px; font-weight: bold;');
-    console.log('%c🚀 LLM / Agent 开发探索 & 游戏日常记录', 'color: #666; font-size: 12px;');
-
     // ----- 滚动条智能显示/隐藏 -----
     var scrollbarTimer = null;
     var SCROLLBAR_HIDE_DELAY = 1000;
@@ -259,69 +194,5 @@
       hideScrollbarAfterDelay();
     });
 
-    // ----- 关于页卡片高度：动态匹配追番列表至同排音乐盒卡片高度 -----
-    var musicCard = document.getElementById('about-music');
-    var animeCard = document.getElementById('about-anime');
-    var bangumiList = animeCard ? animeCard.querySelector('.jio-bangumi-list') : null;
-
-    if (musicCard && bangumiList) {
-      var matchCount = 0;
-      var MAX_MATCHES = 8; // 安全上限，数学上 2~3 次即收敛
-
-      var matchHeights = function () {
-        var animeTitle = animeCard.querySelector('.about-card-title');
-        if (!animeTitle) return;
-        // 动态读取 CSS 值，适配任意 padding/border 组合
-        var cs = getComputedStyle(animeCard);
-        var ts = getComputedStyle(animeTitle);
-        var used = animeTitle.offsetHeight
-          + parseFloat(ts.marginBottom)
-          + parseFloat(cs.paddingTop)
-          + parseFloat(cs.paddingBottom)
-          + parseFloat(cs.borderTopWidth)
-          + parseFloat(cs.borderBottomWidth);
-        var listH = animeCard.offsetHeight - used;
-        if (listH > 0) {
-          bangumiList.style.maxHeight = listH + 'px';
-        }
-      };
-
-      // 用 ResizeObserver 监听音乐盒卡片高度变化（APlayer 加载后高度会变）
-      if ('ResizeObserver' in window) {
-        var observer = new ResizeObserver(function () {
-          if (matchCount >= MAX_MATCHES) return;
-          matchCount++;
-          matchHeights();
-        });
-        observer.observe(musicCard);
-      }
-      // 兼容回退：轮询匹配
-      else {
-        var attempts = 0;
-        var pollTimer = setInterval(function () {
-          attempts++;
-          matchHeights();
-          if (attempts >= 15) clearInterval(pollTimer);
-        }, 400);
-      }
-
-      window.addEventListener('resize', function () {
-        matchCount = 0; // resize 时重置计数，允许重新匹配
-        matchHeights();
-      });
-    }
-
   });
-
-  // ----- 在线管理后台 API 地址配置 -----
-  // 本地开发时自动使用 localhost，部署后指向服务器
-  (function() {
-    var isLocalDev = window.location.hostname === 'localhost' ||
-                     window.location.hostname === '127.0.0.1';
-    if (!isLocalDev) {
-      // Nginx 反向代理已处理 :3000 → :80，直接用当前域名即可
-      window.__ADMIN_API_BASE__ = window.location.origin;
-    }
-  })();
-
 })();

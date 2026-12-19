@@ -1,26 +1,32 @@
-/**
- * 从环境变量注入 Steam API Key
- * 避免将敏感密钥硬编码在 _config.yml 中
- *
- * 使用方式：
- *   在 .env 文件中设置 STEAM_API_KEY=your_key
- *   或 export STEAM_API_KEY=your_key
- */
+// Do not pass credentials to the theme or the plugin's legacy HTTP updater.
 'use strict';
-
-// 加载博客根目录下的 .env 文件
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
-
-if (hexo.config.steam && hexo.config.steam.enable) {
-  const apiKey = process.env.STEAM_API_KEY;
-  if (apiKey) {
-    hexo.config.steam.apiKey = apiKey;
-    hexo.log.info('[steam-env] Steam API Key 已从环境变量注入');
-  } else if (!hexo.config.steam.apiKey || hexo.config.steam.apiKey === 'YOUR_STEAM_API_KEY') {
-    hexo.log.warn('[steam-env] 未设置 STEAM_API_KEY 环境变量，Steam 游戏库功能将不可用');
-    hexo.log.warn('[steam-env] 请在 .env 文件中添加: STEAM_API_KEY=你的Steam API密钥');
-    // 禁用 steam 避免报错
-    hexo.config.steam.enable = false;
+const path = require('node:path');
+const fs = require('node:fs');
+hexo.extend.console.register('sync-games', '通过 HTTPS 更新 Steam 离线快照', async function () {
+  const { steam } = require('../../../backend/blog/library');
+  require('dotenv').config({ path: path.join(this.base_dir, '.env'), quiet: true });
+  const steamId = this.config.steam.steamId;
+  const steamDispatcher = require('../lib/feed-proxy')(process.env.STEAM_PROXY);
+  try {
+    const games = await steam(
+      { steamId, key: process.env.STEAM_API_KEY, steamDispatcher },
+      AbortSignal.timeout(10000)
+    );
+    const snapshot = games.map((g) => ({
+      appid: g.id,
+      name: g.title,
+      playtime_forever: g.minutes,
+      rtime_last_played: g.last,
+      playtime_2weeks: g.recent,
+    }));
+    fs.writeFileSync(
+      path.join(this.source_dir, '_data', steamId + '.json'),
+      JSON.stringify(snapshot, null, 2) + '\n'
+    );
+    this.log.info('Steam 快照已更新，共 %d 款游戏', snapshot.length);
+  } catch {
+    throw new Error('无法更新 Steam 快照，请核对密钥、游戏详情公开设置和网络连接');
+  } finally {
+    await steamDispatcher?.close();
   }
-}
+});
