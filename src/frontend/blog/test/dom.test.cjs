@@ -147,6 +147,43 @@ test('About refresh: last visit cannot overwrite a new result, independent error
   assert.equal(shows, 2);
 });
 
+test('About galleries use two-row pages, full pages retain their grid', async (t) => {
+  const games = Array.from({ length: 15 }, (_, id) => ({
+    id,
+    last: id + 1,
+    minutes: 60,
+    title: 'Game',
+  }));
+  const section = (full) =>
+    `<section data-gallery="steam" ${full}><script type="application/json">${JSON.stringify(games)}</script></section>`;
+  const { load, q } = environment(
+    t,
+    `<main>${section('')}${section('data-full')}</main>`,
+    'https://example.github.io/about/'
+  );
+  const { emit } = await load('core');
+  (await load('gallery')).initGalleries();
+  emit('page', { signal: new AbortController().signal });
+  assert.equal(q('.gallery-list').children.length, 6);
+  assert.equal(q('.gallery-tabs .gallery-full').pathname, '/steamgames/');
+  assert.equal(q('.jio-more'), null);
+  assert.equal(q('[data-full] .gallery-pager'), null);
+  assert.equal(q('[data-full] .gallery-list').children.length, games.length);
+  const prev = q('[data-step="-1"]');
+  const next = q('[data-step="1"]');
+  assert.ok(prev.disabled);
+  next.click();
+  assert.match(q('.steam-item').href, /app\/8\/$/);
+  assert.equal(q('.gallery-pager span').textContent, '第 2 页，共 3 页');
+  next.click();
+  assert.ok(next.disabled);
+  assert.equal(q('.gallery-list').children.length, 3);
+  prev.click();
+  assert.ok(!next.disabled);
+  q('[data-tab=library]').click();
+  assert.ok(prev.disabled);
+});
+
 test('Bangumi sorts snapshots and refreshed tabs by premiere, with unknown dates last', async (t) => {
   const items = ['completed', 'doing', 'plan'].flatMap((group) => [
     { id: 1, group, title: 'unknown', score: 10, updated: 9 },
@@ -163,8 +200,16 @@ test('Bangumi sorts snapshots and refreshed tabs by premiere, with unknown dates
   const { emit } = await load('core');
   (await load('gallery')).initGalleries();
   emit('page', { signal: new AbortController().signal });
+  assert.equal(q('.gallery-tabs .gallery-full').pathname, '/bangumi.html');
+  assert.ok(q('.gallery-pager').hidden);
   assert.equal(q('.anime-item time').dateTime, '2025-01-01');
   await tick();
+  assert.equal(q('[data-tab=all]').getAttribute('aria-pressed'), 'true');
+  assert.equal(q('[data-tab=all] small').textContent, '9');
+  assert.deepEqual(
+    Array.from(document.querySelectorAll('.anime-item strong'), (el) => el.textContent),
+    ['new', 'new', 'new', 'old', 'old', 'old', 'unknown', 'unknown', 'unknown']
+  );
   for (const tab of ['doing', 'completed', 'plan']) {
     q('[data-tab=' + tab + ']').click();
     assert.deepEqual(
@@ -342,14 +387,22 @@ test('Cancelling an editor preserves the draft and an expired login resumes the 
   q('.login form').dispatchEvent(new Event('submit', { cancelable: true }));
   await tick();
   assert.equal(q('textarea'), null);
-  assert.deepEqual(calls, ['/api/auth/me', '/api/pages/links', '/api/auth/login', '/api/pages/links']);
+  assert.deepEqual(calls, [
+    '/api/auth/me',
+    '/api/pages/links',
+    '/api/auth/login',
+    '/api/pages/links',
+  ]);
 });
 
 test('Vertical music rail and interrupted fades preserve the listener volume', async (t) => {
   const { load, q } = environment(t, '<meta name="jio-playlist" content="1"><main></main>');
   const { emit, reduced } = await load('core');
   reduced.matches = false;
-  global.fetch = async () => ({ ok: true, json: async () => [{ title: 'Test', url: '/sample.mp3' }] });
+  global.fetch = async () => ({
+    ok: true,
+    json: async () => [{ title: 'Test', url: '/sample.mp3' }],
+  });
   const media = window.HTMLMediaElement.prototype;
   Object.defineProperty(media, 'paused', {
     get() {

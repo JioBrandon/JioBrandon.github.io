@@ -26,7 +26,8 @@ test('Fresh UTC build keeps public routes, article text, correct dates and local
   assert.equal($('.jio-featured-badge').text(), '置顶');
   assert.ok(!$('.jio-featured-excerpt').text().includes('&gt;'));
   assert.ok(!$('.index-excerpt').text().includes('12title:'));
-  assert.equal($('.jio-bento-links h3').text(), '主题资源');
+  assert.equal($('.jio-bento-links h3').text(), '友链');
+  assert.equal(html('links')('.resource-title + .links .card').length, 3);
   for (const d of ['17', '18']) {
     const article = html('2026/05/' + d + '/Agent-智能体初识');
     assert.ok(article('.post-content').text().length > 3000);
@@ -205,7 +206,12 @@ test('Isolated authoring: login, rebuild, profiles, posts, banner, friend links,
     ],
   });
   assert.ok(html('')('.jio-bento-links').text().includes('测试友链'));
-  assert.ok(html('links')('.links').text().includes('测试友链'));
+  assert.ok(!html('')('.jio-bento-links').text().includes('Fluid Blog'));
+  const groups = html('links')('.row.links');
+  assert.equal(groups.length, 2);
+  assert.equal(groups.first().find('.link-title').text(), '测试友链');
+  assert.equal(groups.last().prev().text(), '主题资源');
+  assert.equal(groups.last().find('.card').length, 3);
   await update(post, null, 'DELETE');
   await request(post, null, 'GET', 404);
   assert.ok(!fs.existsSync(path.join(base, '2026/08/12/temporary-test/index.html')));

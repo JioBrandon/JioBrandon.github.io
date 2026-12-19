@@ -30,8 +30,7 @@ const glyph = (key) =>
   symbols[key] +
   '"/></svg>';
 const { load } = require('cheerio');
-const isThemeResource = (item) =>
-  /^(?:https:\/\/hexo\.fluid-dev\.com|https:\/\/github\.com\/fluid-dev)(?:\/|$)/.test(item.link);
+const { isThemeResource } = require('../lib/links');
 hexo.extend.filter.register('after_render:html', function (html, data) {
   if (!data.path || data.path !== 'index.html') return html;
 
@@ -291,8 +290,7 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
   // --- 友链（前 6 个） ---
   function buildLinks() {
     var linksCfg = theme.links && Array.isArray(theme.links.items) ? theme.links.items : [];
-    var custom = linksCfg.filter((item) => !isThemeResource(item));
-    var groupTitle = custom.length ? '友链' : '主题资源';
+    var custom = linksCfg.filter((item) => !isThemeResource(item.link));
     var items = '';
     (custom.length ? custom : linksCfg).slice(0, 6).forEach(function (item) {
       items +=
@@ -314,9 +312,7 @@ hexo.extend.filter.register('after_render:html', function (html, data) {
       '<div class="jio-bento-cell jio-bento-links">' +
       '<h3 class="jio-bento-cell-title">' +
       glyph('link') +
-      '' +
-      groupTitle +
-      '</h3>' +
+      '友链</h3>' +
       '<div class="jio-bento-link-list">' +
       items +
       '</div>' +
