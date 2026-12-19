@@ -11,31 +11,37 @@ const cfg = { steamId: '123', key: 'test-only', bangumiId: '456', site: 'https:/
 
 test('Steam requests public library including free games and merges recent entries by ID', async () => {
   const methods = [];
-  const data = await steam(cfg, null, async (url) => {
-    const u = new URL(url);
-    assert.equal(u.protocol, 'https:');
-    assert.equal(u.hostname, 'api.steampowered.com');
-    methods.push(u.pathname);
-    if (u.pathname.includes('Owned')) {
-      assert.equal(u.searchParams.get('include_played_free_games'), 'true');
+  const steamDispatcher = {};
+  const data = await steam(
+    { ...cfg, steamDispatcher },
+    null,
+    async (url, _signal, _headers, dispatcher) => {
+      assert.equal(dispatcher, steamDispatcher);
+      const u = new URL(url);
+      assert.equal(u.protocol, 'https:');
+      assert.equal(u.hostname, 'api.steampowered.com');
+      methods.push(u.pathname);
+      if (u.pathname.includes('Owned')) {
+        assert.equal(u.searchParams.get('include_played_free_games'), 'true');
+        return {
+          response: {
+            games: [
+              { appid: 4, name: 'a', playtime_forever: 50 },
+              { appid: 5, name: 'b' },
+            ],
+          },
+        };
+      }
       return {
         response: {
           games: [
-            { appid: 4, name: 'a', playtime_forever: 50 },
-            { appid: 5, name: 'b' },
+            { appid: 5, name: 'b', playtime_2weeks: 10 },
+            { appid: 8, name: 'c' },
           ],
         },
       };
     }
-    return {
-      response: {
-        games: [
-          { appid: 5, name: 'b', playtime_2weeks: 10 },
-          { appid: 8, name: 'c' },
-        ],
-      },
-    };
-  });
+  );
   assert.equal(methods.length, 2);
   assert.deepEqual(
     data.map((i) => i.id),
@@ -43,6 +49,29 @@ test('Steam requests public library including free games and merges recent entri
   );
   assert.equal(data[1].recent, 10);
   assert.ok(!JSON.stringify(data).includes(cfg.key));
+});
+
+test('Steam retries a stalled read once but respects access errors, limits and cancellation', async (t) => {
+  const controller = new AbortController();
+  let calls = 0;
+  const mock = t.mock.method(global, 'fetch', async (url, { signal }) => {
+    if (++calls === 1) throw new DOMException('timeout', 'TimeoutError');
+    assert.equal(signal, controller.signal);
+    return Response.json({ response: { game_count: 0 } });
+  });
+  assert.deepEqual(await steam(cfg, controller.signal), []);
+  assert.equal(calls, 2);
+  for (const status of [401, 403, 429]) {
+    mock.mock.mockImplementation(async () => new Response(null, { status }));
+    await assert.rejects(steam(cfg, controller.signal), status === 429 ? /limited/ : /credentials/);
+  }
+  assert.equal(mock.mock.callCount(), 5);
+  mock.mock.mockImplementation(async () => {
+    controller.abort();
+    throw new DOMException('timeout', 'TimeoutError');
+  });
+  await assert.rejects(steam(cfg, controller.signal), /timeout/);
+  assert.equal(mock.mock.callCount(), 6);
 });
 
 test('Private, unavailable credentials, zero games and temporary failures are distinct', async () => {
@@ -73,7 +102,7 @@ test('Bangumi groups mixed pages, ignores private, duplicate and paused entries'
   const rows = [3, 3, 2, 2, 1, 1, 4, 5, 1].map((type, i) => ({
     subject_id: i + 1,
     type,
-    subject: { name: 'demo', eps: 12, score: 8 },
+    subject: { name: 'demo', eps: 12, score: 8, date: i ? '2025-02-29' : '2024-02-29' },
     ep_status: 6,
     private: i === 8,
   }));
@@ -82,6 +111,7 @@ test('Bangumi groups mixed pages, ignores private, duplicate and paused entries'
     assert.match(headers['User-Agent'], /JioBrandon/);
     const params = new URL(url).searchParams;
     assert.equal(params.get('subject_type'), '2');
+    assert.equal(params.get('limit'), '50');
     assert.equal(params.has('type'), false);
     const offset = Number(params.get('offset'));
     offsets.push(offset);
@@ -93,6 +123,8 @@ test('Bangumi groups mixed pages, ignores private, duplicate and paused entries'
     ['doing', 'doing', 'completed', 'completed', 'plan', 'plan']
   );
   assert.equal(data[0].score, 8);
+  assert.equal(data[0].airDate, '2024-02-29');
+  assert.equal(data[1].airDate, null);
   assert.equal(data[0].seen, 6);
   await assert.rejects(
     bangumi(cfg, null, () => ({ total: 3, data: [] })),

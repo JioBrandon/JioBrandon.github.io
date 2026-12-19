@@ -2,22 +2,12 @@
   inset: 0;
   pointer-events: none;
   padding-bottom: env(safe-area-inset-bottom);
-  --tint: var(--accent);
-  --wash: var(--soft-blue);
-}
-.companion[data-role='dragon'] {
-  --tint: #7850c7;
-  --wash: #f3eeff;
-}
-[data-user-color-scheme='dark'] .companion[data-role='dragon'] {
-  --tint: #c1adff;
-  --wash: #392d52;
 }
 .companion [hidden] {
   display: none !important;
 }
 .companion > button,
-.companion-chat {
+#fish-menu {
   position: fixed;
   pointer-events: auto;
 }
@@ -29,43 +19,9 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  clip-path: polygon(
-    25% 1%,
-    75% 1%,
-    93% 19%,
-    94% 33%,
-    100% 42%,
-    89% 48%,
-    95% 57%,
-    100% 66%,
-    93% 78%,
-    79% 87%,
-    68% 99%,
-    30% 99%,
-    23% 85%,
-    6% 79%,
-    0% 60%,
-    11% 48%,
-    0% 41%,
-    8% 30%,
-    9% 18%
-  );
 }
 .companion .mascot.dragging {
   cursor: grabbing;
-}
-.companion .mascot canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 3px 3px #12193122);
-  transform-origin: 50% 95%;
-  animation: companion-breathe 4s ease-in-out infinite;
-}
-@keyframes companion-breathe {
-  50% {
-    transform: scaleY(0.988) translateY(1px);
-  }
 }
 .companion .mascot:focus-visible {
   background: var(--soft-blue);
@@ -81,8 +37,7 @@
   background: var(--paper);
   box-shadow: var(--lift);
 }
-.companion .mini-face,
-.companion .no-art {
+.companion .mini-face {
   clip-path: none;
   overflow: hidden;
   border-radius: 50%;
@@ -90,180 +45,92 @@
   border: 2px solid var(--paper);
   box-shadow: 0 5px 14px #11234c27;
 }
-.companion .mini-face canvas {
-  width: 122%;
-  height: auto;
-  margin: -11% 0 0 -11%;
+/* Preserve the shared 640 × 360 frame. The feet stay at y=330 in each clip.
+   Transparent margins and magic effects never enlarge the drag target. */
+.companion .mascot :is(video, img) {
+  position: absolute;
+  pointer-events: none;
+  height: 112.5%;
+  width: auto;
+  max-width: none;
+  top: -6.25%;
+  left: 50%;
+  transform: translateX(-50%);
 }
+.companion .mascot img {
+  top: 0;
+  height: 100%;
+}
+.companion .mascot .face-left {
+  transform: translateX(-50%) scaleX(-1);
+}
+.companion .mascot.mini-face video {
+  height: 204%;
+  top: -29%;
+}
+.companion .mascot.mini-face img {
+  height: 181%;
+  top: -18%;
+}
+
 .companion .mini-face:focus-visible {
   outline: 2px solid var(--accent);
 }
-.companion-chat {
-  transform-origin: 85% 100%;
+#fish-menu {
   display: flex;
   flex-direction: column;
-  width: min(356px, calc(100vw - 24px));
-  height: min(424px, 64dvh);
-  border: 1px solid var(--hairline);
-  border-radius: 21px;
-  background: var(--paper);
-  background: color-mix(in srgb, var(--paper) 93%, transparent);
-  backdrop-filter: blur(24px);
-  box-shadow:
-    0 12px 54px #132e6830,
-    0 2px 8px #122b4e16;
+  width: min(232px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
   overflow: auto;
-  overscroll-behavior: contain;
-}
-.companion-chat header,
-.chat-person,
-.chat-line,
-.companion-chat form,
-.chat-settings label,
-.chat-choices,
-.chat-settings div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.companion-chat header {
-  border-bottom: 1px solid var(--hairline);
-  padding: 12px 14px;
-  gap: 4px;
-}
-.chat-person {
-  margin-right: auto;
-  font-size: 16px;
-  gap: 10px;
-}
-.chat-avatar {
-  width: 34px;
-  height: 34px;
-  display: inline-block;
-  border-radius: 50%;
-  background: var(--soft-blue);
-  overflow: hidden;
-  flex: none;
-}
-.chat-person .chat-avatar {
-  width: 40px;
-  height: 40px;
-}
-.chat-avatar img {
-  width: 118%;
-  height: auto;
-  margin: -8% 0 0 -9%;
-}
-.chat-avatar img[alt='GPT 龙娘'] {
-  width: 143%;
-  margin: -6% 0 0 -20%;
-}
-.chat-history {
-  padding: 14px;
-  overflow: auto;
-  flex: 1 1 auto;
-  min-height: 55px;
-  scrollbar-width: thin;
-  overscroll-behavior: contain;
-}
-.chat-line {
-  align-items: flex-start;
-  margin-bottom: 12px;
-}
-.chat-line p {
-  background: var(--soft-blue);
-  max-width: 83%;
-  overflow-wrap: anywhere;
-  padding: 9px 13px;
-  border-radius: 4px 15px 15px;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.65;
-}
-.chat-line.dragon p {
-  background: var(--wash);
-}
-.chat-line.visitor {
-  justify-content: flex-end;
-}
-.chat-line.visitor p {
-  background: #2563de;
-  color: #fff;
-  border-radius: 15px 4px 15px 15px;
-}
-.chat-choices,
-.chat-settings div {
-  flex-wrap: wrap;
-}
-.chat-choices {
-  padding: 0 14px;
-}
-.chat-choices button,
-.chat-settings button {
-  font-size: 13px;
-  padding: 6px 11px;
-  border-radius: 20px;
-  border: 1px solid var(--hairline);
-  background: var(--paper);
-}
-.chat-choices button:first-child,
-.chat-settings button:hover,
-.chat-choices button:hover {
-  color: var(--tint);
-  border-color: var(--tint);
-  background: var(--wash);
-}
-.chat-settings {
-  padding: 14px;
-  background: var(--muted-bg);
-  font-size: 13px;
-}
-.chat-settings input {
-  width: 50%;
-  accent-color: var(--tint);
-}
-.companion-chat form {
-  margin: 12px 14px 6px;
-}
-.companion-chat form input {
-  border: 1px solid var(--hairline);
-  background: var(--muted-bg);
-  border-radius: 24px;
-  font-size: 14px;
-  padding: 10px 14px;
-  min-width: 0;
-  flex: 1;
+  padding: 5px;
+  gap: 5px;
   color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  background: var(--paper);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--lift);
 }
-.companion-chat [data-action='send'] {
-  background: var(--tint);
-  border-radius: 50%;
-  height: 38px;
-  width: 38px;
+#fish-menu.above {
+  flex-direction: column-reverse;
+}
+.fish-controls,
+#fish-tricks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+}
+#fish-menu button {
+  min-height: 38px;
+  border-radius: 15px;
+  font-size: 14px;
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+#fish-menu [data-action='pet'],
+#fish-menu button:hover,
+#fish-menu button:focus-visible {
+  background: var(--soft-blue);
+  color: var(--accent);
+}
+#fish-menu [aria-expanded='true'] {
   color: white;
+  background: #356de2;
 }
-[data-user-color-scheme='dark'] .companion-chat [data-action='send'] {
-  color: var(--paper);
-}
-.companion-chat > small {
-  font-size: 11px;
-  display: block;
-  text-align: center;
+#fish-menu [data-action='hide'] {
   color: var(--soft-ink);
-  margin-bottom: 10px;
 }
-@media (max-width: 600px) {
-  .companion-chat form input {
-    font-size: 16px;
-  }
-  .companion-chat {
-    height: min(412px, 72dvh);
-  }
+#fish-tricks {
+  grid-template-columns: repeat(2, 1fr);
+  padding: 4px;
+  background: var(--muted-bg);
+  border-radius: 15px;
 }
-.chat-line > button {
-  font-size: 0.8rem;
-  color: var(--tint);
-  white-space: nowrap;
+#fish-tricks button {
+  font-size: 13px;
+  border-radius: 12px;
 }
 .companion:not([hidden]) .mascot,
 .sound-dock:not([hidden]) .record {
@@ -275,5 +142,11 @@
   }
   to {
     opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .companion:not([hidden]) .mascot,
+  .sound-dock:not([hidden]) .record {
+    animation: none;
   }
 }

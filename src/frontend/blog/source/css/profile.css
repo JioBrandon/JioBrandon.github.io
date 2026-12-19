@@ -367,9 +367,12 @@ a.hobby:hover .hobby-scene {
 }
 .gallery-refresh {
   font-size: 12px;
-  display: flex;
+  display: none;
   align-items: center;
   gap: 6px;
+}
+body:has(#admin-toolbar-btn:not([hidden])) .gallery-refresh {
+  display: flex;
 }
 .gallery-refresh:disabled {
   cursor: default;
@@ -522,6 +525,12 @@ a.hobby:hover .hobby-scene {
 .anime-item progress::-webkit-progress-value {
   background: var(--accent);
 }
+.anime-item time {
+  display: block;
+  font-size: 12px;
+  margin: -3px 0 7px;
+}
+.anime-item time,
 .anime-item small {
   color: var(--soft-ink);
   font-variant-numeric: tabular-nums;

@@ -6,8 +6,12 @@ hexo.extend.console.register('sync-games', '通过 HTTPS 更新 Steam 离线快�
   const { steam } = require('../../../backend/blog/library');
   require('dotenv').config({ path: path.join(this.base_dir, '.env'), quiet: true });
   const steamId = this.config.steam.steamId;
+  const steamDispatcher = require('../lib/feed-proxy')(process.env.STEAM_PROXY);
   try {
-    const games = await steam({ steamId, key: process.env.STEAM_API_KEY }, AbortSignal.timeout(10000));
+    const games = await steam(
+      { steamId, key: process.env.STEAM_API_KEY, steamDispatcher },
+      AbortSignal.timeout(10000)
+    );
     const snapshot = games.map((g) => ({
       appid: g.id,
       name: g.title,
@@ -22,5 +26,7 @@ hexo.extend.console.register('sync-games', '通过 HTTPS 更新 Steam 离线快�
     this.log.info('Steam 快照已更新，共 %d 款游戏', snapshot.length);
   } catch {
     throw new Error('无法更新 Steam 快照，请核对密钥、游戏详情公开设置和网络连接');
+  } finally {
+    await steamDispatcher?.close();
   }
 });

@@ -10,11 +10,11 @@ const fs = require('node:fs'),
 const { pathToFileURL } = require('node:url');
 const { setImmediate: tick } = require('node:timers/promises');
 
-function environment(t, html) {
+function environment(t, html, url = 'http://localhost:43918/') {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'jio-dom-'));
   fs.cpSync(path.join(__dirname, '../source/js'), folder, { recursive: true });
   fs.writeFileSync(path.join(folder, 'package.json'), '{"type":"module"}');
-  const dom = new JSDOM(html, { url: 'http://localhost:43918/' });
+  const dom = new JSDOM(html, { url });
   const w = dom.window;
   for (const key of [
     'document',
@@ -54,6 +54,32 @@ function environment(t, html) {
   };
 }
 
+for (const api of ['', 'https://api.example.org']) {
+  test(`GitHub Pages gallery uses ${api || 'only its embedded snapshot'}`, async (t) => {
+    const { load, q } = environment(
+      t,
+      `<meta name="jio-api" content="${api}"><main><section data-gallery="steam">
+       <script type="application/json">[{"id":1,"minutes":60,"last":1,"title":"snapshot"}]</script>
+       </section></main>`,
+      'https://example.github.io/about/'
+    );
+    const requests = [];
+    global.fetch = async (url) => {
+      requests.push(url);
+      return Response.json({ items: [{ id: 2, minutes: 60, last: 2, title: 'live' }] });
+    };
+    const { emit } = await load('core');
+    (await load('gallery')).initGalleries();
+    emit('page', { signal: new AbortController().signal });
+    await tick();
+    q('[data-tab=library]').click();
+    emit('resume');
+    await tick();
+    assert.equal(q('.steam-item strong').textContent, api ? 'live' : 'snapshot');
+    assert.deepEqual(requests, api ? Array(2).fill(api + '/api/public/steam') : []);
+  });
+}
+
 test('About refresh: last visit cannot overwrite a new result, independent errors, retries and private data', async (t) => {
   const page =
     '<main><section data-gallery="steam"><script type="application/json">[{"id":10,"minutes":11,"title":"old","last":10}]</script></section><section data-gallery="bangumi"><script type="application/json">[]</script></section></main>';
@@ -70,7 +96,7 @@ test('About refresh: last visit cannot overwrite a new result, independent error
         return new Promise((r) => {
           finish = r;
         });
-      if (visits === 3) return { ok: false, json: async () => ({ error: 'unavailable' }) };
+      if (visits === 3) return { ok: false, json: async () => ({ error: 'credentials' }) };
       if (visits === 4) return { ok: false, json: async () => ({ error: 'private' }) };
       return {
         ok: true,
@@ -112,6 +138,7 @@ test('About refresh: last visit cannot overwrite a new result, independent error
   q('.gallery-refresh').click();
   await tick();
   assert.equal(q('.gallery-error').hidden, false);
+  assert.match(q('.gallery-error').textContent, /Steam 拒绝/);
   assert.equal(q('.steam-item strong').textContent, 'most played');
   q('.gallery-refresh').click();
   await tick();
@@ -120,7 +147,35 @@ test('About refresh: last visit cannot overwrite a new result, independent error
   assert.equal(shows, 2);
 });
 
+test('Bangumi sorts snapshots and refreshed tabs by premiere, with unknown dates last', async (t) => {
+  const items = ['completed', 'doing', 'plan'].flatMap((group) => [
+    { id: 1, group, title: 'unknown', score: 10, updated: 9 },
+    { id: 2, group, title: 'old', airDate: '2024-12-31', score: 9, updated: 8 },
+    { id: 3, group, title: 'new', airDate: '2025-01-01', score: 2, updated: 1 },
+  ]);
+  const { load, q } = environment(
+    t,
+    '<main><section data-gallery="bangumi"><script type="application/json">' +
+      JSON.stringify(items.slice(0, 3)) +
+      '</script></section></main>'
+  );
+  global.fetch = async () => ({ ok: true, json: async () => ({ items, updated: Date.now() }) });
+  const { emit } = await load('core');
+  (await load('gallery')).initGalleries();
+  emit('page', { signal: new AbortController().signal });
+  assert.equal(q('.anime-item time').dateTime, '2025-01-01');
+  await tick();
+  for (const tab of ['doing', 'completed', 'plan']) {
+    q('[data-tab=' + tab + ']').click();
+    assert.deepEqual(
+      Array.from(document.querySelectorAll('.anime-item strong'), (el) => el.textContent),
+      ['new', 'old', 'unknown']
+    );
+  }
+});
+
 test('Player keeps the same node, source, manual position, volume and pause through inline and dock changes', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99);
   const { load, q } = environment(t, '<meta name="jio-playlist" content="1"><main></main>');
   const { emit } = await load('core');
   let fetched = 0;
@@ -156,6 +211,9 @@ test('Player keeps the same node, source, manual position, volume and pause thro
   assert.equal(fetched, 0);
   emit('visibility', true);
   await tick();
+  assert.match(q('audio').src, /b\.mp3$/);
+  assert.equal(q('audio').paused, true);
+  assert.equal(q('[aria-current=true] b').textContent, 'Track B');
   q('.record').click();
   q('[data-action=play]').click();
   const audio = q('audio'),
@@ -169,17 +227,19 @@ test('Player keeps the same node, source, manual position, volume and pause thro
     emit('page');
     emit('visibility', true);
     assert.equal(q('.sound-dock').hidden, i % 2 === 0);
+    assert.equal(vol.getAttribute('aria-orientation'), i % 2 === 0 ? 'horizontal' : 'vertical');
+    assert.equal(vol.closest('.sound-details') !== null, i % 2 === 0);
     assert.equal(q('.sound-panel'), panel);
     assert.equal(q('audio'), audio);
     assert.equal(audio.volume, 0.25);
     assert.equal(audio.paused, false);
     assert.equal(audio.currentTime, 32);
-    assert.match(audio.src, /a.mp3$/);
+    assert.match(audio.src, /b\.mp3$/);
   }
   assert.equal(fetched, 1);
   q('.record').click();
   q('[data-action=next]').click();
-  assert.match(audio.src, /b.mp3$/);
+  assert.match(audio.src, /a\.mp3$/);
   q('[data-action=play]').click();
   assert.equal(audio.paused, true);
   emit('visibility', false);
@@ -187,6 +247,36 @@ test('Player keeps the same node, source, manual position, volume and pause thro
   assert.equal(q('.sound-panel').hidden, true);
   assert.equal(audio.paused, true);
 });
+
+for (const position of [0, 35]) {
+  test('Music starts paused and only restores real progress, position ' + position, async (t) => {
+    const { load, q } = environment(
+      t,
+      '<meta name="jio-playlist" content="1"><main data-music-slot></main>'
+    );
+    t.mock.method(Math, 'random', () => 0.75);
+    localStorage.setItem('jio.song.1', JSON.stringify({ title: 'A', position }));
+    global.fetch = async () => ({
+      ok: true,
+      json: async () => [
+        { name: 'A', url: '/a.mp3' },
+        { name: 'B', url: '/b.mp3' },
+      ],
+    });
+    const media = window.HTMLMediaElement.prototype;
+    media.pause = () => {};
+    Object.defineProperty(media, 'duration', { get: () => 100 });
+    const { emit } = await load('core');
+    (await load('music')).initMusic();
+    emit('page');
+    await tick();
+    const audio = q('audio');
+    audio.onloadedmetadata();
+    assert.equal(audio.currentTime, position);
+    assert.equal(audio.paused, true);
+    assert.equal(q('.sound-info strong').textContent, position ? 'A' : 'B');
+  });
+}
 
 test('Unsaved editor blocks navigation, prevents repeated submission and keeps drafts on save error', async (t) => {
   const { load, q } = environment(t, '<main></main>');
@@ -216,59 +306,6 @@ test('Unsaved editor blocks navigation, prevents repeated submission and keeps d
   global.confirm = () => true;
   assert.equal(window.dispatchEvent(new Event('jio:before-leave', { cancelable: true })), true);
   assert.equal(q('textarea'), null);
-});
-
-test('Local mascot choices do not use a model and keep the draft and names through navigation', async (t) => {
-  const { load, q } = environment(t, '<main></main>');
-  const { emit } = await load('core');
-  window.HTMLCanvasElement.prototype.getContext = () => ({});
-  window.HTMLImageElement.prototype.decode = async () => {};
-  global.Path2D = class {};
-  global.getComputedStyle = window.getComputedStyle;
-  let calls = 0;
-  global.fetch = () => {
-    calls++;
-    throw Error('unexpected request');
-  };
-  const timer = global.setTimeout,
-    timers = [];
-  global.setTimeout = (fn, ms) => {
-    const t = timer(fn, ms);
-    timers.push(t);
-    return t;
-  };
-  t.after(() => {
-    global.setTimeout = timer;
-    timers.forEach(clearTimeout);
-  });
-  (await load('companion')).initCompanion();
-  emit('visibility', true);
-  await tick();
-  q('.mascot').click();
-  const text = q('form input');
-  const send = (value) => {
-    text.value = value;
-    q('form').dispatchEvent(new Event('submit', { cancelable: true }));
-  };
-  send('GPT 怎么写 CSS？');
-  assert.ok(!q('.chat-choices').textContent.includes('叫她来对个质'));
-  send(' 谁帮 Jio 改的博客？ ');
-  assert.match(q('.chat-choices').textContent, /叫她来对个质/);
-  q('.chat-choices button').click();
-  await tick();
-  assert.equal(q('.chat-person strong').textContent, 'GPT 龙娘');
-  assert.equal(q('.chat-history img').alt, '大肥鱼');
-  text.value = '保留我的草稿';
-  emit('visibility', false);
-  emit('visibility', true);
-  q('.mascot').click();
-  assert.equal(text.value, '保留我的草稿');
-  q('.chat-choices button').click();
-  await tick();
-  assert.equal(q('.chat-person strong').textContent, '大肥鱼');
-  assert.equal(calls, 0);
-  q('[data-action=clear]').click();
-  assert.equal(q('.chat-history').children.length, 1);
 });
 
 test('Cancelling an editor preserves the draft and an expired login resumes the original save', async (t) => {
@@ -358,6 +395,8 @@ test('Vertical music rail and interrupted fades preserve the listener volume', a
   q('[data-action=volume]').click();
   assert.equal(q('.sound-tracks').hidden, true);
   assert.equal(q('.sound-volume').hidden, false);
+  assert.ok(q('.sound-details').hidden);
+  assert.equal(q('.sound-volume input').getAttribute('aria-orientation'), 'vertical');
   const target = audio.volume;
   toggle.click();
   await tick();
@@ -404,4 +443,134 @@ test('A closing popover is inert and can reverse without hiding the reopened pan
   reveal(panel, false, 'scale(.8)');
   animation.onfinish();
   assert.ok(panel.hidden);
+});
+
+test('Transparent video mascot cancels late clips and restores the still pose', async (t) => {
+  const { load, q } = environment(t, '<button><canvas></canvas></button>');
+  global.matchMedia = () => ({ matches: false, addEventListener() {} });
+  Object.defineProperty(document, 'hidden', { value: false });
+  const media = window.HTMLVideoElement.prototype;
+  let lateGrab;
+  media.canPlayType = () => 'probably';
+  media.play = async function () {
+    this.playedOnce = true;
+  };
+  media.pause = function () {
+    this.stopped = true;
+  };
+  Object.defineProperty(media, 'src', {
+    set(url) {
+      if (url.endsWith('/grab.webm')) lateGrab = () => this.onloadeddata();
+      else queueMicrotask(() => this.onloadeddata());
+    },
+  });
+  const proto = window.HTMLCanvasElement.prototype;
+  proto.getContext = () => ({
+    drawImage() {},
+    clearRect() {},
+    getImageData: (x) => ({ data: [0, 0, 0, x ? 255 : 1] }),
+  });
+  proto.toDataURL = () => 'avatar';
+  const { loadVideoFish } = await load('fish-video');
+  const original = q('canvas');
+  const fish = await loadVideoFish(q('button'), original, '/mock/');
+  fish.update(true, false);
+  await tick();
+  assert.ok(q('video').muted && q('video').playsInline && original.hidden);
+  fish.react('magic');
+  await tick();
+  const magic = q('video');
+  assert.equal(magic.dataset.clip, 'magic');
+  assert.equal(q('video'), magic);
+  magic.onended();
+  await tick();
+  assert.equal(q('video').dataset.clip, 'idle');
+  fish.drag(true);
+  fish.drag(false);
+  await tick();
+  lateGrab();
+  await tick();
+  assert.equal(q('video').dataset.clip, 'tail');
+  fish.update(false, true);
+  assert.equal(q('video'), null);
+  assert.equal(original.hidden, false);
+  fish.update(true, false);
+  await tick();
+  assert.equal(q('video').dataset.clip, 'idle');
+  fish.update(false, false);
+  assert.equal(q('video'), null);
+});
+
+test('Opaque VP9 falls back to the same HD animation in WebP, including reduced motion', async (t) => {
+  const { load, q } = environment(t, '<button><canvas></canvas></button>');
+  const motion = { matches: false, addEventListener() {} };
+  global.matchMedia = () => motion;
+  const media = window.HTMLVideoElement.prototype;
+  media.canPlayType = () => 'probably';
+  Object.defineProperty(media, 'src', {
+    set() {
+      queueMicrotask(() => this.onloadeddata());
+    },
+  });
+  window.HTMLImageElement.prototype.decode = async function () {
+    Object.defineProperties(this, { naturalWidth: { value: 420 }, naturalHeight: { value: 320 } });
+  };
+  let source;
+  window.HTMLCanvasElement.prototype.getContext = () => ({
+    drawImage(element) {
+      source = element.tagName;
+    },
+    clearRect() {},
+    getImageData(x) {
+      return { data: [0, 0, 0, source === 'VIDEO' || x ? 255 : 1] };
+    },
+  });
+  window.HTMLCanvasElement.prototype.toDataURL = () => 'portrait';
+  const { loadVideoFish } = await load('fish-video');
+  const fish = await loadVideoFish(q('button'), q('canvas'), '/mock/');
+  t.after(() => fish.update(false, false));
+  fish.update(true, false);
+  await tick();
+  assert.match(q('img').src, /hd_idle.webp$/);
+  fish.react('radar');
+  await tick();
+  assert.match(q('img').src, /hd_radar.webp$/);
+  motion.matches = true;
+  fish.restart();
+  await tick();
+  assert.equal(q('img'), null);
+  assert.equal(q('canvas').hidden, false);
+  fish.update(false, false);
+  assert.equal(q('img'), null);
+});
+
+test('Fish menu offers only three controls, dismisses, and restores without a chat', async (t) => {
+  const { load, q } = environment(t, '<main></main>');
+  global.getComputedStyle = window.getComputedStyle;
+  const { emit } = await load('core');
+  (await load('companion')).initCompanion();
+  emit('visibility', true);
+  const mascot = q('.mascot'),
+    menu = q('#fish-menu');
+  assert.equal(q('.companion input, .companion form, .companion [role=dialog]'), null);
+  assert.equal(menu.hidden, true);
+  mascot.click();
+  assert.equal(menu.hidden, false);
+  assert.deepEqual(
+    [...menu.querySelectorAll('.fish-controls button')].map((b) => b.textContent),
+    ['摸摸头', '动作', '隐藏']
+  );
+  q('[data-action=tricks]').click();
+  assert.equal(q('#fish-tricks').hidden, false);
+  q('[data-trick=cat]').click();
+  assert.equal(menu.hidden, true);
+  mascot.click();
+  q('[data-action=hide]').click();
+  assert.ok(mascot.hidden && !q('.return-companion').hidden);
+  q('.return-companion').click();
+  assert.ok(!mascot.hidden && menu.hidden);
+  mascot.click();
+  emit('visibility', false);
+  assert.ok(q('.companion').hidden && menu.hidden);
+  await tick();
 });

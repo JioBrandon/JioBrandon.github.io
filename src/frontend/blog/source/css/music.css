@@ -329,3 +329,53 @@
     font-size: 13px;
   }
 }
+
+/* The flyout lives outside the scrollable rail so the thumb has a full touch target. */
+.sound-dock .sound-volume {
+  position: absolute;
+  bottom: calc(6px - var(--dock-width));
+  left: calc(100% + 7px);
+  width: 42px;
+  height: clamp(104px, 30dvh, 208px);
+  background: var(--paper);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  margin: 0;
+  box-shadow: 0 6px 22px #15284d1a;
+  padding: 15px 0;
+  justify-content: center;
+  transform-origin: left 68%;
+}
+.sound-dock .sound-volume span {
+  display: none;
+}
+.sound-dock .sound-volume input[type='range'] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  touch-action: none;
+  background: linear-gradient(to top, var(--accent) var(--value), var(--track) var(--value)) center/5px
+    100% no-repeat;
+}
+.sound-dock .sound-volume input::-webkit-slider-thumb {
+  height: 15px;
+  width: 15px;
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 2px 7px #234a9140;
+}
+.sound-dock .sound-volume input::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.sound-dock .sound-volume.system-volume {
+  width: 148px;
+  height: auto;
+  bottom: 35px;
+  padding: 12px;
+}

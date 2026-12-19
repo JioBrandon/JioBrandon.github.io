@@ -90,6 +90,7 @@ custom_css:
   - /css/site.css
   - /css/music.css
   - /css/profile.css
+  - /css/home.css
   - /css/companion.css
 web_analytics:
   enable: false

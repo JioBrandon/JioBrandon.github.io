@@ -8,8 +8,8 @@ class UpstreamError extends Error {
   }
 }
 
-async function json(url, signal, headers) {
-  const response = await fetch(url, { signal, headers, redirect: 'error' });
+async function json(url, signal, headers, dispatcher) {
+  const response = await fetch(url, { signal, headers, dispatcher, redirect: 'error' });
   if (response.status === 401 || response.status === 403) throw new UpstreamError('credentials');
   if (response.status === 429) {
     const after = response.headers.get('retry-after');
@@ -22,13 +22,29 @@ async function json(url, signal, headers) {
   return response.json();
 }
 
-async function steam({ steamId, key }, signal, request = json) {
+// Leave time for one retry within the feed's original deadline. Retry only
+// transport failures on these read-only calls, never HTTP errors or rate limits.
+async function steamJson(url, signal, headers, dispatcher) {
+  const attempt = AbortSignal.timeout(4000);
+  try {
+    return await json(url, signal ? AbortSignal.any([signal, attempt]) : attempt, headers, dispatcher);
+  } catch (err) {
+    const transient = ['ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT'];
+    if (signal?.aborted || (err.name !== 'TimeoutError' && !transient.includes(err.cause?.code)))
+      throw err;
+    return json(url, signal, headers, dispatcher);
+  }
+}
+
+async function steam({ steamId, key, steamDispatcher }, signal, request = steamJson) {
   if (!key) throw new UpstreamError('not_configured');
   const query = async (method, extra = {}) => {
     const params = new URLSearchParams({ steamid: steamId, key, format: 'json', ...extra });
     const data = await request(
       `https://api.steampowered.com/IPlayerService/${method}/v1/?${params}`,
-      signal
+      signal,
+      undefined,
+      steamDispatcher
     );
     if (!data.response || typeof data.response !== 'object') throw new UpstreamError('upstream');
     return data.response;
@@ -50,7 +66,7 @@ async function steam({ steamId, key }, signal, request = json) {
   return [...games.values()].map(game);
 }
 
-async function bangumi({ bangumiId, site }, signal, request = json) {
+async function bangumi({ bangumiId, site, bangumiDispatcher }, signal, request = json) {
   const headers = { 'User-Agent': 'JioBrandon/self-blog/2.2 (Web) (' + site + ')' };
   const entries = new Map();
   // One paged collection, even when one of the three tabs is empty.
@@ -61,11 +77,11 @@ async function bangumi({ bangumiId, site }, signal, request = json) {
   ]);
   const url = new URL('https://api.bgm.tv/v0/users/' + encodeURIComponent(bangumiId) + '/collections');
   url.searchParams.set('subject_type', '2');
-  url.searchParams.set('limit', '100');
+  url.searchParams.set('limit', '50');
   let offset = 0;
   do {
     url.searchParams.set('offset', String(offset));
-    const result = await request(url.href, signal, headers);
+    const result = await request(url.href, signal, headers, bangumiDispatcher);
     if (!Array.isArray(result.data) || !Number.isSafeInteger(result.total) || result.total < 0)
       throw new UpstreamError('upstream');
     for (const row of result.data) {

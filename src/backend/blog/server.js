@@ -20,7 +20,10 @@ if (!module.paths.includes(blogNodeModules)) {
   module.paths.unshift(blogNodeModules);
 }
 
-require('dotenv').config({ path: path.join(BLOG_DIR, '.env'), quiet: true });
+const dotenv = require('dotenv');
+const envFile = path.join(BLOG_DIR, '.env');
+const inheritedSteamKey = process.env.STEAM_API_KEY;
+dotenv.config({ path: envFile, quiet: true });
 
 const express = require('express');
 const multer = require('multer');
@@ -209,12 +212,21 @@ app.use((req, res, next) => {
   next();
 });
 
+const feedProxy = require('../../frontend/blog/lib/feed-proxy');
 const siteConfig = yaml.load(fs.readFileSync(path.join(BLOG_DIR, '_config.yml'), 'utf8'));
 require('./library').register(app, {
   site: siteConfig.url,
   steamId: siteConfig.steam.steamId,
-  key: process.env.STEAM_API_KEY,
+  // A running local preview should pick up a rotated key on the next refresh.
+  // Never override an explicit process setting or reconfigure the rest of the app.
+  get key() {
+    if (process.env.NODE_ENV === 'production' || inheritedSteamKey !== undefined)
+      return process.env.STEAM_API_KEY;
+    return dotenv.config({ path: envFile, processEnv: {}, quiet: true }).parsed?.STEAM_API_KEY;
+  },
   bangumiId: siteConfig.bangumi_gallery.user_id,
+  steamDispatcher: feedProxy(process.env.STEAM_PROXY),
+  bangumiDispatcher: feedProxy(process.env.BANGUMI_PROXY),
 });
 
 // Multer 配置（图片上传）

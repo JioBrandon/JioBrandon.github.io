@@ -9,6 +9,9 @@ const urls = { steam: '/steamgames/', bangumi: '/bangumi.html' };
 const titles = { steam: 'Steam 库', bangumi: '追番列表' };
 function poster(item) {
   const name = esc(item.title);
+  const premiere = item.airDate
+    ? `<time datetime="${esc(item.airDate)}">${esc(item.airDate)} 开播</time>`
+    : '';
   const rating = item.score
     ? `<span class="anime-rating">★ ${Number(item.score).toFixed(1)}</span>`
     : '';
@@ -21,7 +24,7 @@ function poster(item) {
     <small>${Number(seen)} / ${Number(item.episodes) || '?'}</small>`;
   return `<a href="https://bgm.tv/subject/${Number(item.id)}" class="anime-item" target="_blank" rel="noopener" title="${name}">
     <div><img loading="lazy" referrerpolicy="no-referrer" src="${esc(httpUrl(item.image) || '/img/loading.gif')}" alt="${name}">${rating}</div>
-    <strong>${name}</strong>${progress}</a>`;
+    <strong>${name}</strong>${premiere}${progress}</a>`;
 }
 function game(item) {
   const id = Number(item.id),
@@ -43,7 +46,7 @@ function list(items, tab) {
   if (tab === 'library') return [...items].sort((a, b) => b.minutes - a.minutes);
   return items
     .filter((i) => i.group === tab)
-    .sort((a, b) => (tab === 'completed' ? b.score - a.score : b.updated - a.updated));
+    .sort((a, b) => (b.airDate || '').localeCompare(a.airDate || ''));
 }
 function gallery(host, signal) {
   const kind = host.dataset.gallery,
@@ -155,11 +158,11 @@ function gallery(host, signal) {
       error.hidden = false;
       const reason = {
         not_configured: '同步服务尚未配置。',
-        timeout: '连接超时，可点右上角重试。',
-        credentials: '暂时无法连接账号，保留上次记录。',
+        timeout: '连接超时，请稍后再试。',
+        credentials: (steam ? 'Steam' : 'Bangumi') + ' 拒绝了本次同步请求，已保留上次记录。',
         limited: '请求较多，请稍后再试。',
       };
-      error.textContent = reason[err.message] || '更新未成功，可点右上角重试。';
+      error.textContent = reason[err.message] || '更新未成功，请稍后再试。';
     } finally {
       busy = false;
       if (!signal.aborted) render();
@@ -196,6 +199,11 @@ function gallery(host, signal) {
     },
     { signal }
   );
+  // GitHub Pages 没有同域 API，未配置独立服务时只读内嵌快照。
+  if (location.hostname.endsWith('.github.io') && apiBase === location.origin) {
+    render();
+    return;
+  }
   window.addEventListener('jio:resume', update, { signal });
   update();
 }

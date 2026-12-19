@@ -1,93 +1,72 @@
-import { $, action, icon, read, write, listen, emit, reveal } from './core.js';
-import { portrait } from './portrait.js';
+import { $, read, write, listen, emit, reveal, reduced } from './core.js';
+import { loadVideoFish, tricks } from './fish-video.js';
 
-const names = { maid: '大肥鱼', dragon: 'GPT 龙娘' };
+const base = '/assets/jio/fish/';
 const at = (value, min, max) => Math.max(min, Math.min(value, max));
-const face = (role) =>
-  `<span class="chat-avatar"><img alt="${names[role]}" src="/assets/jio/${role}.webp"></span>`;
-const questions = new Set([
-  '这个博客是谁做的',
-  '谁帮jio改的博客',
-  '这个博客是谁做的呀',
-  '博客是谁做的',
-  '谁帮你做的博客',
-  '这个网站是谁做的',
-]);
-const normalize = (text) =>
-  text
-    .toLowerCase()
-    .replace(/\s/g, '')
-    .replace(/[?？!！。.]+$/, '');
 
 export function initCompanion() {
   const root = document.createElement('aside');
   root.className = 'jio-overlay companion';
   root.setAttribute('aria-label', '博客看板娘');
   root.hidden = true;
-  root.innerHTML = `<button class="mascot" type="button" aria-label="打开看板娘对话" title="点我聊天 · 拖动换位置">
-      <canvas aria-hidden="true"></canvas></button>
-    <button class="return-companion" title="显示看板娘" aria-label="显示看板娘" hidden>✦</button>
-    <section class="companion-chat" role="dialog" aria-label="看板娘对话" hidden>
-      <header><div class="chat-person"></div>
-        <button class="jio-action" data-action="options" aria-expanded="false" aria-label="看板娘设置" title="看板娘设置">···</button>
-        ${action('close', '收起对话', 'minimize')}</header>
-      <section class="chat-settings" hidden>
-        <label>角色大小<input type="range" min="64" max="252" step="4"><output></output></label>
-        <div><button data-action="auto">自动适配</button><button data-action="reset">恢复位置</button>
-        <button data-action="hide">隐藏角色</button><button data-action="clear">清空对话</button>
-        <button data-action="swap" hidden></button></div>
-      </section>
-      <div class="chat-history" role="log" aria-live="polite"></div>
-      <div class="chat-choices"></div>
-      <form><input autocomplete="off" aria-label="对话内容" maxlength="300" required>
-      ${action('send', '发送消息', 'send')}</form>
-      <small>本地互动 · 暂未接入大模型</small>
+  root.innerHTML = `<button class="mascot" type="button" aria-label="大肥鱼互动" aria-controls="fish-menu" aria-expanded="false" title="点击互动 · 拖动换位置 · 聚焦后按 + / − 缩放，Home 复位">
+      <img alt="" draggable="false" class="fish-still"></button>
+    <button class="return-companion" title="显示大肥鱼" aria-label="显示大肥鱼" hidden>✦</button>
+    <section id="fish-menu" aria-label="大肥鱼互动选项" hidden>
+      <div class="fish-controls">
+        <button data-action="pet">摸摸头</button>
+        <button data-action="tricks" aria-expanded="false" aria-controls="fish-tricks">动作</button>
+        <button data-action="hide">隐藏</button>
+      </div>
+      <div id="fish-tricks" hidden>${Object.entries(tricks)
+        .map(([id, name]) => `<button data-trick="${id}">${name}</button>`)
+        .join('')}</div>
     </section>`;
   document.body.append(root);
-  const get = (s) => $(s, root);
+  const get = (selector) => $(selector, root);
   const actor = get('.mascot'),
-    canvas = get('canvas'),
+    still = get('.fish-still'),
     restore = get('.return-companion');
-  const chat = get('.companion-chat'),
-    settings = get('.chat-settings'),
-    slider = get('input[type="range"]');
-  const transcript = get('.chat-history'),
-    choices = get('.chat-choices'),
-    form = get('form'),
-    field = $('input', form);
-  const swap = get('[data-action=swap]'),
-    art = portrait(canvas);
+  const menu = get('#fish-menu'),
+    tray = get('#fish-tricks'),
+    toggle = get('[data-action=tricks]');
   const prefs = read('companion', {});
-  let role = 'maid',
+  const persist = () => write('companion', prefs);
+  const rootStyle = document.documentElement.style;
+  const compact = () => innerWidth <= 760;
+  let fish,
+    drag,
+    started = false,
+    opened = false,
     active = false,
     editing = false,
     frame = 0,
     hidden = !!prefs.hidden,
-    switching = false;
-  let drag = null,
-    dragged = false,
-    unlocked = false;
-  const persist = () => write('companion', prefs);
-  const rootStyle = document.documentElement.style;
-  const compact = () => innerWidth <= 760;
-  function layoutChat() {
-    if (chat.hidden) return;
-    const r = actor.getBoundingClientRect();
-    const room = window.visualViewport?.height || innerHeight;
-    const pad = 12;
-    const maxY = room + (window.visualViewport?.offsetTop || 0) - pad;
-    chat.style.maxHeight = Math.max(160, room - 2 * pad) + 'px';
-    const cw = chat.offsetWidth,
-      ch = chat.offsetHeight;
-    let left = at(r.right - cw, pad, innerWidth - cw - pad);
-    let top = r.top - ch - 12;
-    if (top < 60) {
-      top = at(r.bottom - ch, pad, maxY - ch);
-      if (r.left > cw + 22) left = r.left - cw - 12;
-      else if (innerWidth - r.right > cw + 22) left = r.right + 12;
+    dragged = false;
+  function placeMenu() {
+    const r = actor.getBoundingClientRect(),
+      h = menu.offsetHeight,
+      w = menu.offsetWidth;
+    const above = r.top >= h + 18 || r.top > innerHeight - r.bottom;
+    menu.style.top = at(above ? r.top - h - 10 : r.bottom + 10, 8, innerHeight - h - 8) + 'px';
+    menu.style.left = at(r.left + (r.width - w) / 2, 8, innerWidth - w - 8) + 'px';
+    menu.style.transformOrigin = above ? 'bottom' : 'top';
+    menu.classList.toggle('above', above);
+  }
+  function expand(show) {
+    tray.hidden = !show;
+    toggle.setAttribute('aria-expanded', String(show));
+    if (opened) placeMenu();
+  }
+  function open(show) {
+    opened = show;
+    actor.setAttribute('aria-expanded', String(show));
+    if (show) {
+      emit('panel', 'companion');
+      expand(false);
     }
-    chat.style.left = left + 'px';
-    chat.style.top = at(top, maxY + pad * 2 - room, maxY - ch) + 'px';
+    reveal(menu, show, 'scale(.94)', !active || editing || hidden);
+    if (show) placeMenu();
   }
   function layout() {
     frame = 0;
@@ -101,7 +80,7 @@ export function initCompanion() {
     const bottom = height - margin - safeBottom;
     const content = $('.jio-bento') || $('.jio-about') || $('#board');
     const free = rightEdge - (content?.getBoundingClientRect().right || rightEdge);
-    const aspect = role === 'maid' ? 2 / 3 : 561 / 638;
+    const aspect = 650 / 840;
     const automatic = compact() ? 96 : at((free - margin) / aspect, 84, 180);
     const size = Math.min(prefs.height || automatic, height * 0.45, (rightEdge * 0.5) / aspect);
     const width = size * aspect;
@@ -116,7 +95,7 @@ export function initCompanion() {
     // Avoid tapping through a progress label or button. Try a nearby position
     // first; an explicitly dragged placement always takes precedence.
     let mini = false;
-    if (!pinned && !hidden && active && !editing && width > free - margin && chat.hidden) {
+    if (!pinned && !hidden && active && !editing && width > free - margin) {
       const blockers = [
         ...document.querySelectorAll(
           'main a,main button,main input,main progress,main .anime-item small,main .jio-facts,main .hobby,main .steam-item,main .tech-stack,main .toc-body,main .sound-main,main .gallery-bar,main .jio-jumps'
@@ -160,10 +139,21 @@ export function initCompanion() {
         ? height - top + 8
         : 18) + 'px'
     );
-    slider.value = Math.round(prefs.height || automatic);
-    get('output').textContent = prefs.height ? Math.round(size) + 'px' : '自动';
-    art.refresh();
-    layoutChat();
+    const visible = !root.hidden && !actor.hidden && !document.hidden;
+    if (visible && !started) {
+      started = true;
+      still.src = base + 'hd_still.webp';
+      loadVideoFish(actor, still, base)
+        .then((player) => {
+          fish = player;
+          layout();
+        })
+        .catch(() => {
+          /* Keep the static pose if media decoding fails. */
+        });
+    }
+    fish?.update(visible, dragged && !!drag);
+    if (opened) placeMenu();
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(layout);
@@ -195,6 +185,10 @@ export function initCompanion() {
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
     if (!dragged && Math.hypot(dx, dy) < 6) return;
+    if (!dragged) {
+      open(false);
+      fish?.drag(true);
+    }
     dragged = true;
     actor.classList.add('dragging');
     rememberPosition(drag.left + dx, drag.top + dy);
@@ -203,9 +197,22 @@ export function initCompanion() {
   actor.onlostpointercapture = () => {
     drag = null;
     actor.classList.remove('dragging');
-    if (dragged) persist();
+    if (dragged) {
+      fish?.drag(false);
+      persist();
+    }
   };
   actor.onkeydown = (e) => {
+    if (['+', '=', '-', 'Home'].includes(e.key)) {
+      e.preventDefault();
+      if (e.key === 'Home') {
+        delete prefs.position;
+        delete prefs.height;
+      } else prefs.height = at(actor.offsetHeight + (e.key === '-' ? -12 : 12), 64, 252);
+      persist();
+      schedule();
+      return;
+    }
     if (!e.key.startsWith('Arrow')) return;
     e.preventDefault();
     const r = actor.getBoundingClientRect();
@@ -216,212 +223,54 @@ export function initCompanion() {
     persist();
     schedule();
   };
-  function options(show) {
-    settings.hidden = !show;
-    get('[data-action=options]').setAttribute('aria-expanded', String(show));
-    schedule();
-  }
-  function open(show) {
-    reveal(chat, show, 'translateY(12px) scale(.94)', !active || editing);
-    actor.setAttribute('aria-expanded', String(show));
-    options(false);
-    if (show) {
-      emit('panel', 'chat');
-      layout();
-      transcript.scrollTop = transcript.scrollHeight;
-      if (!compact()) field.focus({ preventScroll: true });
-    }
-  }
+
   actor.onclick = (e) => {
     if (dragged && e.detail) {
       dragged = false;
       return;
     }
-    open(actor.getAttribute('aria-expanded') !== 'true');
+    open(!opened);
+    if (opened && !e.detail) get('[data-action=pet]').focus({ preventScroll: true });
   };
-  function identify() {
-    root.dataset.role = role;
-    get('.chat-person').innerHTML = face(role) + `<strong>${names[role]}</strong>`;
-    field.placeholder = '和' + names[role] + '聊聊…';
-    swap.hidden = !unlocked;
-    swap.textContent = role === 'maid' ? '请龙娘来换班' : '叫大肥鱼回来';
-  }
-  // Local text effects only. No message is sent across the network.
-  let typingTask;
-  function finishTyping(reveal = true) {
-    if (!typingTask) return;
-    const { timer, bubble, text } = typingTask;
-    clearInterval(timer);
-    typingTask = null;
-    if (reveal) bubble.textContent = text;
-    else {
-      const retry = document.createElement('button');
-      retry.textContent = '重试';
-      retry.onclick = () => {
-        retry.remove();
-        typeText(bubble, text);
-      };
-      bubble.after(retry);
-    }
-    get('[data-action=send]').innerHTML = icon('send');
-    get('[data-action=send]').setAttribute('aria-label', '发送消息');
-    transcript.scrollTop = transcript.scrollHeight;
-  }
-  function typeText(bubble, text) {
-    finishTyping();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      bubble.textContent = text;
-      return;
-    }
-    const chars = Array.from(text);
-    bubble.textContent = '';
-    const timer = setInterval(() => {
-      bubble.textContent += chars.shift() || '';
-      transcript.scrollTop = transcript.scrollHeight;
-      if (!chars.length) finishTyping();
-    }, 32);
-    typingTask = { bubble, text, timer };
-    get('[data-action=send]').innerHTML = '■';
-    get('[data-action=send]').setAttribute('aria-label', '停止回复');
-  }
-  function say(text, sender = role, typed = true) {
-    finishTyping();
-    const line = document.createElement('div');
-    line.className = 'chat-line ' + sender;
-    if (sender !== 'visitor') line.innerHTML = face(sender);
-    const bubble = document.createElement('p');
-    bubble.textContent = text;
-    line.append(bubble);
-    transcript.append(line);
-    if (typed && sender !== 'visitor') typeText(bubble, text);
-    if (transcript.childElementCount > 64) transcript.firstElementChild.remove();
-    transcript.scrollTop = transcript.scrollHeight;
-    schedule();
-  }
-  function choose(items) {
-    choices.replaceChildren();
-    for (const s of items) {
-      const button = document.createElement('button');
-      button.textContent = s;
-      button.onclick = () => send(s);
-      choices.append(button);
-    }
-  }
-  async function change(to) {
-    if (switching || role === to) return;
-    switching = true;
-    try {
-      await art.show(to);
-      role = to;
-      unlocked = true;
-      identify();
-      say(
-        role === 'dragon' ? '我说的是两行，又没说改几遍。(*＾ワ＾*)' : '我回来啦，刚才那两行改完了吗？'
-      );
-      choose([swap.textContent]);
-    } catch {
-      invited = role === 'maid';
-      say('她好像没听到，再试一次吧。');
-      choose([invited ? '叫她来对个质' : '叫大肥鱼回来']);
-    } finally {
-      switching = false;
-      layout();
-    }
-  }
-  let invited = false;
-  function send(value) {
-    value = value.trim();
-    if (!value || switching) return;
-    choose([]);
-    say(value, 'visitor');
-    const text = normalize(value);
-    if (questions.has(text) && role === 'maid') {
-      invited = true;
-      say('Jio 带着我和 GLM 搭起来的。');
-      say('后来有条龙路过，说她就改两行 CSS……');
-      choose(['叫她来对个质', '先让她歇会儿']);
-    } else if ((invited && text === '叫她来对个质') || (unlocked && text === '请龙娘来换班')) {
-      invited = false;
-      change('dragon');
-    } else if (invited && text === '先让她歇会儿') {
-      invited = false;
-      say('那就让她再睡一会儿吧。');
-    } else if (role === 'dragon' && ['叫大肥鱼回来', '把大肥鱼叫回来'].includes(text)) change('maid');
-    else {
-      say('现在是本地互动模式，还不能自由聊天。');
-      choose(role === 'maid' ? ['这个博客是谁做的？'] : ['叫大肥鱼回来']);
-    }
-  }
-  function greet() {
-    finishTyping();
-    invited = false;
-    transcript.replaceChildren();
-    say(role === 'maid' ? '你好呀，欢迎来 Jio 的小窝！' : '在找那位写 CSS 的龙娘吗？', role, false);
-    choose(role === 'maid' ? ['这个博客是谁做的？'] : ['叫大肥鱼回来']);
-  }
-  slider.oninput = () => {
-    prefs.height = Number(slider.value);
-    persist();
-    layout();
-  };
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    if (switching) return;
-    send(field.value);
-    field.value = '';
-  };
-  chat.addEventListener('click', (e) => {
-    const action = e.target.closest('button')?.dataset.action;
-    if (action === 'options') return options(settings.hidden);
-    if (!action) return;
-    options(false);
-    switch (action) {
-      case 'close':
-        open(false);
-        actor.focus({ preventScroll: true });
-        break;
-      case 'send':
-        if (typingTask) finishTyping(false);
-        else form.requestSubmit();
-        break;
-      case 'clear':
-        field.value = '';
-        greet();
-        break;
-      case 'hide':
-        hidden = prefs.hidden = true;
-        open(false);
-        break;
-      case 'swap':
-        send(swap.textContent);
-        break;
-      case 'auto':
-        delete prefs.height;
-        break;
-      case 'reset':
-        delete prefs.position;
-        break;
-    }
-    persist();
-    schedule();
+  actor.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'mouse') fish?.hover();
   });
+  menu.onclick = (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const { action, trick } = btn.dataset;
+    if (action === 'tricks') return expand(tray.hidden);
+    if (action === 'hide') {
+      hidden = prefs.hidden = true;
+      persist();
+    } else fish?.react(trick || 'pet');
+    open(false);
+    layout();
+    (hidden ? restore : actor).focus({ preventScroll: true });
+  };
   restore.onclick = () => {
     hidden = prefs.hidden = false;
     persist();
-    schedule();
+    layout();
+    actor.focus({ preventScroll: true });
   };
+  document.addEventListener('pointerdown', (e) => {
+    if (opened && !root.contains(e.target)) open(false);
+  });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !chat.hidden) {
-      if (!settings.hidden) options(false);
-      else {
-        open(false);
-        actor.focus({ preventScroll: true });
-      }
+    if (e.key !== 'Escape' || !opened) return;
+    if (!tray.hidden) {
+      expand(false);
+      toggle.focus();
+    } else {
+      open(false);
+      actor.focus({ preventScroll: true });
     }
   });
   listen('panel', (name) => {
-    if (name !== 'chat' && compact()) open(false);
+    if (name !== 'companion' && opened) open(false);
   });
+  listen('page', () => open(false));
   listen('visibility', (show) => {
     active = show;
     if (!show) open(false);
@@ -432,14 +281,10 @@ export function initCompanion() {
     if (show) open(false);
     layout();
   });
+  document.addEventListener('visibilitychange', layout);
+  reduced.addEventListener('change', () => fish?.restart());
   window.addEventListener('resize', schedule);
   listen('gallery-change', schedule);
   window.visualViewport?.addEventListener('resize', schedule);
   window.addEventListener('scroll', schedule, { passive: true });
-  identify();
-  greet();
-  art.show(role).catch(() => {
-    actor.classList.add('no-art');
-    actor.textContent = '聊';
-  });
 }

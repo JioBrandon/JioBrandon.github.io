@@ -34,7 +34,7 @@ export function initMusic() {
       ${action('play', '播放')}${action('next', '下一首')}
       ${action('volume', '调节音量')}${action('list', '播放列表')}
     </div>
-    <label class="sound-volume" hidden>音量<input type="range" aria-label="音量" min="0" max="1" step=".01"></label>
+    <label class="sound-volume" hidden><span>音量</span><input type="range" aria-label="音量" min="0" max="1" step=".01"></label>
     <div class="sound-lyric" hidden></div>
     <div class="sound-message" role="status" hidden></div>
     <div class="sound-tracks"></div>`;
@@ -46,9 +46,11 @@ export function initMusic() {
     message = get('.sound-message'),
     lyric = get('.sound-lyric');
   const button = (name) => get(`[data-action="${name}"]`);
+  const volumeBox = get('.sound-volume');
   const details = document.createElement('div');
   details.className = 'sound-details';
-  details.append(get('.sound-main'), get('.sound-volume'), lyric, message, tracks);
+  details.append(get('.sound-main'), lyric, message, tracks);
+  panel.append(volumeBox);
   panel.append(details);
   const actions = get('.sound-actions');
   const normalOrder = Array.from(actions.children);
@@ -61,12 +63,13 @@ export function initMusic() {
       showVolume = mode === 'volume';
     button('list').setAttribute('aria-expanded', String(showList));
     button('volume').setAttribute('aria-expanded', String(showVolume));
-    const show = inline || !!mode || !message.hidden;
-    if (show || immediate) {
+    const instant = immediate || inline || !opened;
+    reveal(volumeBox, showVolume, 'translateX(-6px) scale(.93)', instant);
+    const show = inline || showList || (!showVolume && !message.hidden);
+    if (show || showVolume || immediate) {
       tracks.hidden = !showList;
-      get('.sound-volume').hidden = !showVolume;
     }
-    reveal(details, show, 'translateX(-10px) scale(.97)', immediate || inline || !opened);
+    reveal(details, show, 'translateX(-10px) scale(.97)', instant || showVolume);
     if (showList && tracks.children[index]) tracks.scrollTop = tracks.children[index].offsetTop;
   }
   const origin = `https://music.163.com/#/playlist?id=${encodeURIComponent(playlist)}`;
@@ -89,7 +92,8 @@ export function initMusic() {
   const systemVolume = Math.abs(audio.volume - Number(volume.value)) > 0.01;
   if (systemVolume) {
     button('volume').title = '请使用系统音量键';
-    get('.sound-volume').textContent = '请使用设备音量键调节音量';
+    volumeBox.textContent = '请使用设备音量键调节音量';
+    volumeBox.classList.add('system-volume');
   }
   const paint = (slider) =>
     slider.style.setProperty('--value', ((100 * slider.value) / slider.max || 0) + '%');
@@ -134,6 +138,8 @@ export function initMusic() {
     // Moving controls is safe; audio always stays outside the replaced main.
     (slot || dock).append(panel);
     actions.replaceChildren(...(inline ? normalOrder : verticalOrder));
+    (inline ? details : panel).insertBefore(volumeBox, inline ? lyric : details);
+    volume.setAttribute('aria-orientation', inline ? 'horizontal' : 'vertical');
     reveal(panel, inline, '', true);
     showExtra(inline ? 'list' : null, true);
     syncDock();
@@ -357,8 +363,14 @@ export function initMusic() {
             `<button data-track="${i}"><span>${String(i + 1).padStart(2, '0')}</span><b>${esc(song.title)}</b><small>${esc(song.artist)}</small></button>`
         )
         .join('');
-      const last = songs.findIndex((s) => s.title === saved.title && s.artist === saved.artist);
-      select(Math.max(0, last), false, last < 0 ? 0 : saved.position);
+      // A preview is saved even when the visitor never pressed play.
+      const last =
+        Number.isFinite(saved.position) && saved.position > 0
+          ? songs.findIndex((s) => s.title === saved.title && s.artist === saved.artist)
+          : -1;
+      if (last >= 0) select(last, false, saved.position);
+      else select(Math.floor(Math.random() * songs.length), false);
+      if (!tracks.hidden) tracks.scrollTop = tracks.children[index].offsetTop;
     } catch {
       get('small').textContent = '歌单暂时不可用';
       status('暂时无法加载歌单');
@@ -413,6 +425,7 @@ export function initMusic() {
       audio.volume = +volume.value;
     }
     paint(volume);
+    volume.title = Math.round(volume.value * 100) + '%';
     save();
   };
   seek.oninput = () => {

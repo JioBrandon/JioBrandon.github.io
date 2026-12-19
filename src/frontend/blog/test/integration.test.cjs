@@ -78,6 +78,27 @@ test('Fresh UTC build keeps public routes, article text, correct dates and local
   assert.deepEqual(missing, []);
 });
 
+test('A local preview picks up Steam key changes without overriding process settings', (t) => {
+  for (const explicit of [false, true]) {
+    const f = fixture();
+    t.after(f.clean);
+    if (explicit) process.env.STEAM_API_KEY = 'process-key';
+    else delete process.env.STEAM_API_KEY;
+    const file = path.join(f.blog, '.env');
+    fs.writeFileSync(file, 'STEAM_API_KEY=first');
+    let feed;
+    require(path.join(f.backend, 'library.js')).register = (_, config) => {
+      feed = config;
+    };
+    f.app();
+    assert.equal(feed.key, explicit ? 'process-key' : 'first');
+    fs.writeFileSync(file, 'STEAM_API_KEY=second');
+    assert.equal(feed.key, explicit ? 'process-key' : 'second');
+    fs.writeFileSync(file, '');
+    assert.equal(feed.key, explicit ? 'process-key' : undefined);
+  }
+});
+
 test('Isolated authoring: login, rebuild, profiles, posts, banner, friend links, delete and logout', async (t) => {
   const f = fixture();
   t.after(f.clean);

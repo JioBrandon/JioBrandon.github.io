@@ -205,35 +205,6 @@ html.jio-home-page #banner #subtitle {
 .jio-bento-wrap {
   min-height: auto;
   align-items: flex-start;
-  padding-top: 28px;
-}
-.jio-bento-cell,
-.jio-home-page #board .container {
-  border-radius: 15px;
-  box-shadow: var(--lift);
-  border-color: var(--hairline);
-  background: var(--paper);
-}
-.jio-bento-cell-title,
-.jio-section-header {
-  font-size: 1.1rem;
-  color: var(--ink);
-}
-.jio-bento-cell-more,
-.jio-bento-about-more {
-  color: var(--accent);
-}
-.jio-featured-excerpt,
-.jio-bento-about-intro,
-.jio-bento-latest-date,
-.jio-bento-link-intro,
-.jio-featured-meta {
-  color: var(--soft-ink);
-}
-@media (max-width: 900px) {
-  .jio-bento-wrap {
-    padding-top: 16px;
-  }
 }
 .resource-title {
   font-size: 1.25rem;
@@ -253,15 +224,6 @@ html.jio-home-page #banner #subtitle {
 }
 #navbar .navbar-brand {
   text-decoration: none !important;
-}
-[data-user-color-scheme='dark'] .jio-bento-tag-item {
-  color: #cab9ff;
-}
-[data-user-color-scheme='dark'] .jio-bento-tag-count {
-  color: #c5b6f0;
-}
-[data-user-color-scheme='dark'] .jio-bento-cell a:not(.jio-bento-tag-item) {
-  color: #cbdbf6;
 }
 #navbar-toggler-btn {
   margin-left: auto;
